@@ -7,6 +7,8 @@ use App\Models\ApiClient;
 use App\Models\ApiRequest;
 use App\Vendor;
 use App\VendorBlacklist;
+use App\Support\ApiCredentialContext;
+use App\Traits\ApiHelper;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -14,6 +16,79 @@ use Illuminate\Support\Facades\Validator;
 
 class BlacklistVendorApiController extends Controller
 {
+    use ApiHelper;
+
+    /**
+     * API integration lookup. Unlike the existing list endpoint, this new
+     * contract requires one registration number so it never loads the full
+     * blacklist into memory.
+     */
+    public function lookup(Request $request): JsonResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'registration' => ['required', 'string', 'max:128'],
+            'status' => ['sometimes', 'in:active,cancelled,all'],
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'status' => 'failed',
+                'message' => 'Validation error.',
+                'errors' => $validator->messages(),
+                'data' => [],
+            ], 422);
+        }
+
+        $credential = $request->attributes->get('api_credential');
+        if (! $credential instanceof ApiCredentialContext) {
+            return response()->json([
+                'status' => 'failed',
+                'message' => 'A valid API credential is required.',
+                'data' => [],
+            ], 401);
+        }
+
+        $registration = trim($request->string('registration')->toString());
+        $recordStatus = $request->input('status', 'active');
+        $this->recordApiRequestForCredential($request, 'blacklist', [
+            'registration' => $registration,
+            'status' => $recordStatus,
+        ]);
+
+        $vendor = Vendor::query()
+            ->with(['user', 'blacklists.agency'])
+            ->where('registration', $registration)
+            ->first();
+
+        if (! $vendor) {
+            return response()->json([
+                'status' => 'failed',
+                'message' => 'data not found',
+                'data' => [],
+            ], 404);
+        }
+
+        $formatted = $this->formatVendor($vendor, $recordStatus);
+        $data = array_intersect_key($formatted, array_flip([
+            'vendor_id',
+            'registration_no',
+            'name',
+            'is_blacklisted',
+            'blacklisted_until',
+            'blacklist_reason',
+            'records',
+        ]));
+
+        return response()->json([
+            'status' => 'success',
+            'message' => $data['is_blacklisted']
+                ? 'Vendor is currently blacklisted.'
+                : 'Vendor is not currently blacklisted.',
+            'count' => 1,
+            'data' => [$data],
+        ]);
+    }
+
     /**
      * List currently blacklisted vendors, or check one vendor by registration.
      *

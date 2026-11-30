@@ -17,6 +17,8 @@ class ApiTokenController extends Controller
         'tender:read',
         'transaction:read',
         'vendor:read',
+        'prestasi:read',
+        'tender_winner:read',
     ];
 
     public function index(Request $request)
@@ -80,7 +82,9 @@ class ApiTokenController extends Controller
                         . ' data-icon="warning">Batalkan Token</button>'
                         . '</form>';
 
-                    return '<div class="d-flex flex-wrap gap-1">' . $regen . $revoke . '</div>';
+                    $permissions = '<a href="' . e(route('apitoken.abilities.edit', $client)) . '" class="btn btn-sm btn-outline-secondary">Kebenaran</a>';
+
+                    return '<div class="d-flex flex-wrap gap-1">' . $permissions . $regen . $revoke . '</div>';
                 })
                 ->rawColumns(['token_status', 'status', 'actions'])
                 ->make();
@@ -98,6 +102,59 @@ class ApiTokenController extends Controller
         $agencies = OrganizationUnit::query()->select('id', 'name')->orderBy('name')->get();
 
         return view('api.create', compact('agencies'));
+    }
+
+    public function editAbilities(ApiClient $client)
+    {
+        if (! ApiToken::canCreate()) {
+            return $this->_access_denied();
+        }
+
+        $token = $client->tokens()->orderByDesc('id')->first();
+        $abilities = $token && is_array($token->abilities) ? $token->abilities : [];
+
+        return view('api.abilities', compact('client', 'abilities'));
+    }
+
+    public function updateAbilities(Request $request, ApiClient $client)
+    {
+        if (! ApiToken::canCreate()) {
+            return $this->_access_denied();
+        }
+
+        $validator = Validator::make($request->all(), [
+            'abilities' => ['required', 'array', 'min:1'],
+            'abilities.*' => ['required', 'string', 'in:' . implode(',', self::API_ABILITIES)],
+        ]);
+
+        $validator->after(function ($validator) use ($request, $client) {
+            $needsAgency = array_intersect([
+                'tender:read',
+                'transaction:read',
+                'vendor:read',
+                'prestasi:read',
+                'tender_winner:read',
+            ], (array) $request->input('abilities', []));
+
+            if ($needsAgency && empty($client->organization_unit_id)) {
+                $validator->errors()->add(
+                    'abilities',
+                    'Klien perlu mempunyai agensi untuk kebenaran API yang dipilih.'
+                );
+            }
+        });
+
+        if ($validator->fails()) {
+            return redirect()->back()->withErrors($validator)->withInput();
+        }
+
+        $plainTextToken = $this->issueToken($client, $request->input('abilities', []));
+
+        return redirect()
+            ->route('apitoken.index')
+            ->with('success', 'Kebenaran API dikemaskini. Token lama telah dibatalkan.')
+            ->with('plain_text_token', $plainTextToken)
+            ->with('plain_text_client', $client->name);
     }
 
     public function store(Request $request)
@@ -118,10 +175,16 @@ class ApiTokenController extends Controller
         $validator->after(function ($validator) use ($request) {
             $dataAbilities = (array) $request->input('abilities', []);
             if (
-                array_intersect(['tender:read', 'transaction:read', 'vendor:read'], $dataAbilities)
+                array_intersect([
+                    'tender:read',
+                    'transaction:read',
+                    'vendor:read',
+                    'prestasi:read',
+                    'tender_winner:read',
+                ], $dataAbilities)
                 && !$request->filled('organization_unit_id')
             ) {
-                $validator->errors()->add('organization_unit_id', 'Agensi diperlukan untuk akses API tender, transaksi atau pembekal.');
+                $validator->errors()->add('organization_unit_id', 'Agensi diperlukan untuk akses API tender, transaksi, pembekal, prestasi atau pemenang tender.');
             }
         });
 

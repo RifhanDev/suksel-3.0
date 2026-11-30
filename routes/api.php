@@ -33,6 +33,19 @@ Route::get('search-users', function(Request $request) {
 });
 
 Route::prefix('v1')->group(function () {
+    Route::middleware('api.compat:blacklist:read,bearer,body')->post(
+        'blacklist',
+        [\App\Http\Controllers\API\BlacklistVendorApiController::class, 'lookup']
+    )->name('blacklistApi');
+    Route::middleware('api.compat:prestasi:read,bearer,body')->post(
+        'prestasi',
+        [\App\Http\Controllers\API\ApiController::class, 'prestasi']
+    )->name('prestasiApi');
+    Route::middleware('api.compat:tender_winner:read,bearer,body')->post(
+        'tender_winner',
+        [\App\Http\Controllers\API\ApiController::class, 'tenderWinner']
+    )->name('tenderWinnerApi');
+
     Route::middleware('api.compat:vendor:read,bearer,body')->group(function () {
         Route::post('vendor', 'App\Http\Controllers\API\ApiController@vendorApi')->name('vendorApi');
     });
@@ -44,7 +57,10 @@ Route::prefix('v1')->group(function () {
     });
     Route::post('tender_agency', 'App\Http\Controllers\API\ApiController@tenderAgency')->name('tenderAgencyApi');       //10-FEB-2025  API utk tender agency AUFA & MBSA
     Route::post('detail_vendor', 'App\Http\Controllers\API\ApiController@detailVendor')->name('detailVendorApi');        //10-FEB-2025  API utk maklumat vendor AUFA & MBSA
-    Route::post('transaction_contract', 'App\Http\Controllers\API\ApiController@transactionContract')->name('transactionContractApi'); //10-FEB-2025  API utk transaksi tender agency AUFA & MBSA
+    Route::middleware('api.compat:transaction:read,bearer,body')->post(
+        'transaction_contract',
+        'App\Http\Controllers\API\ApiController@transactionContract'
+    )->name('transactionContractApi'); //10-FEB-2025  API utk transaksi tender agency AUFA & MBSA
     Route::middleware('auth:sanctum')->group(function () {
         Route::match(['get', 'post'], 'blacklist_vendor', 'App\Http\Controllers\API\BlacklistVendorApiController@index')->name('blacklistVendorApi');
     });

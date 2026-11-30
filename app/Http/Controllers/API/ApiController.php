@@ -8,6 +8,9 @@ use App\OrganizationUnit;
 use App\Models\ApiContractVendorDetail;
 use App\Models\ApiDetailVendor;
 use App\Models\ApiTransactionContract;
+use App\Models\PetenderPerformance;
+use App\Models\Tender as EvaluationTender;
+use App\Models\TenderVendor as EvaluationTenderVendor;
 use App\Traits\Helper;
 use App\Traits\ApiHelper;
 use App\Support\ApiCredentialContext;
@@ -511,78 +514,283 @@ class ApiController extends Controller
         return response()->json($response);
     }
 
-    // function API transaksi contract
-    public function transactionContract(Request $request){
-        $message = null;
-        $data = [];
-        $status = null;
-        $response = [];
-        $token = $request->token;
-        $ref_number = $request->ref_number;
-
-        $rules = array(
-            "token" => "required",
-            "ref_number" => "required"
-        );
-
-        $validator = Validator::make([
-            "token" => $token,
-            "ref_number" => $ref_number
-        ], $rules);
+    /**
+     * Retrieve appraised performance records for the winning vendor(s) of an
+     * agency-owned tender. A tender reference is required to keep the result
+     * bounded and to preserve the application's agency isolation rule.
+     */
+    public function prestasi(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'ref_number' => ['required', 'string', 'max:255'],
+            'registration' => ['nullable', 'string', 'max:128'],
+        ]);
 
         if ($validator->fails()) {
-            return response()->json($validator->messages());
+            return response()->json([
+                'status' => 'failed',
+                'message' => 'Validation error.',
+                'errors' => $validator->messages(),
+                'data' => [],
+            ], 422);
         }
 
-        if (!$this->tokenValidator($token)) {
-            $status = 'failed';
-            $message = 'token is not valid';
+        $credential = $request->attributes->get('api_credential');
+        if (! $credential instanceof ApiCredentialContext) {
+            return response()->json([
+                'status' => 'failed',
+                'message' => 'A valid API credential is required.',
+                'data' => [],
+            ], 401);
+        }
+
+        $refNumber = trim($request->string('ref_number')->toString());
+        $registration = trim((string) $request->input('registration', ''));
+        $this->recordApiRequestForCredential($request, 'prestasi', [
+            'ref_number' => $refNumber,
+            'registration' => $registration,
+        ]);
+
+        $tender = EvaluationTender::query()
+            ->where('ref_number', $refNumber)
+            ->where('organization_unit_id', $credential->organizationUnitId)
+            ->first(['id', 'ref_number', 'name', 'organization_unit_id']);
+
+        if (! $tender) {
+            return response()->json([
+                'status' => 'failed',
+                'message' => 'data not found',
+                'data' => [],
+            ], 404);
+        }
+
+        $winningVendorIds = EvaluationTenderVendor::query()
+            ->select('vendor_id')
+            ->where('tender_id', $tender->id)
+            ->where('winner', 1);
+
+        $performances = PetenderPerformance::query()
+            ->with([
+                'vendor:id,registration,name',
+                'performanceCriteria',
+            ])
+            ->where('tender_id', $tender->id)
+            ->whereIn('vendor_id', $winningVendorIds)
+            ->when($registration !== '', function ($query) use ($registration) {
+                $query->whereHas('vendor', function ($vendorQuery) use ($registration) {
+                    $vendorQuery->where('registration', $registration);
+                });
+            })
+            ->orderBy('id')
+            ->get([
+                'id', 'type', 'quantity', 'cost', 'acquisition_date',
+                'opinion', 'overall_review', 'total_score', 'tender_id', 'vendor_id',
+            ]);
+
+        $prestasi = $performances->map(function (PetenderPerformance $performance) {
+            $criteria = $performance->performanceCriteria;
+
+            return [
+                'vendor' => [
+                    'registration_no' => $performance->vendor?->registration,
+                    'name' => $performance->vendor?->name,
+                ],
+                'type' => $performance->type,
+                'quantity' => $performance->quantity,
+                'cost' => $performance->cost,
+                'acquisition_date' => $performance->acquisition_date,
+                'total_score' => $performance->total_score,
+                'opinion' => $performance->opinion,
+                'overall_review' => $performance->overall_review,
+                'criteria' => $criteria && $criteria->exists ? [
+                    'scale_1' => $criteria->scale_1,
+                    'scale_2' => $criteria->scale_2,
+                    'scale_3' => $criteria->scale_3,
+                    'scale_4' => $criteria->scale_4,
+                    'scale_5' => $criteria->scale_5,
+                    'scale_6' => $criteria->scale_6,
+                    'review_1' => $criteria->review_1,
+                    'review_2' => $criteria->review_2,
+                    'review_3' => $criteria->review_3,
+                    'review_4' => $criteria->review_4,
+                    'review_5' => $criteria->review_5,
+                    'review_6' => $criteria->review_6,
+                ] : null,
+            ];
+        })->values()->all();
+
+        return response()->json([
+            'status' => 'success',
+            'message' => empty($prestasi) ? 'No performance records found.' : null,
+            'data' => [[
+                'information' => [
+                    'ref_number' => $tender->ref_number,
+                    'tender_name' => $tender->name,
+                ],
+                'prestasi' => $prestasi,
+            ]],
+        ]);
+    }
+
+    /** Retrieve the officially published winner for an agency-owned tender. */
+    public function tenderWinner(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'ref_number' => ['required', 'string', 'max:255'],
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'status' => 'failed',
+                'message' => 'Validation error.',
+                'errors' => $validator->messages(),
+                'data' => [],
+            ], 422);
+        }
+
+        $credential = $request->attributes->get('api_credential');
+        if (! $credential instanceof ApiCredentialContext) {
+            return response()->json([
+                'status' => 'failed',
+                'message' => 'A valid API credential is required.',
+                'data' => [],
+            ], 401);
+        }
+
+        $refNumber = trim($request->string('ref_number')->toString());
+        $this->recordApiRequestForCredential($request, 'tender_winner', [
+            'ref_number' => $refNumber,
+        ]);
+
+        $tender = EvaluationTender::query()
+            ->publishedWinner()
+            ->where('ref_number', $refNumber)
+            ->where('organization_unit_id', $credential->organizationUnitId)
+            ->first(['id', 'ref_number', 'name', 'organization_unit_id']);
+
+        if (! $tender) {
+            return response()->json([
+                'status' => 'failed',
+                'message' => 'data not found',
+                'data' => [],
+            ], 404);
+        }
+
+        $winner = $tender->participants()
+            ->where('winner', 1)
+            ->with('vendor:id,registration,name')
+            ->orderBy('id')
+            ->first();
+
+        if (! $winner || ! $winner->vendor) {
+            return response()->json([
+                'status' => 'failed',
+                'message' => 'data not found',
+                'data' => [],
+            ], 404);
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'message' => null,
+            'data' => [[
+                'information' => [
+                    'ref_number' => $tender->ref_number,
+                    'tender_name' => $tender->name,
+                ],
+                'winner' => [
+                    'registration_no' => $winner->vendor->registration,
+                    'company_name' => $winner->vendor->name,
+                    'project_timeline' => $winner->project_timeline,
+                    'price' => $winner->price,
+                ],
+            ]],
+        ]);
+    }
+
+    // function API transaksi contract
+    public function transactionContract(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'ref_number' => ['required', 'string', 'max:255'],
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'status' => 'failed',
+                'message' => 'Validation error.',
+                'errors' => $validator->messages(),
+                'data' => [],
+            ], 422);
+        }
+
+        $credential = $request->attributes->get('api_credential');
+        if (! $credential instanceof ApiCredentialContext) {
+            return response()->json([
+                'status' => 'failed',
+                'message' => 'A valid API credential is required.',
+                'data' => [],
+            ], 401);
+        }
+
+        $refNumber = trim((string) $request->input('ref_number'));
+        $this->recordApiRequestForCredential($request, 'transaction contract', [
+            'ref_number' => $refNumber,
+        ]);
+
+        $contractTransactions = ApiTransactionContract::query()
+            ->where('ref_number', $refNumber);
+
+        if ($credential->mechanism === 'legacy') {
+            // Keep existing per-token contract access for legacy API clients.
+            $legacyToken = $request->bearerToken() ?: $request->input('token');
+            $contractTransactions->where('token', $legacyToken);
         } else {
-            $this->recordApiRequest($token, "transaction contract", ['ref_number' => $ref_number]);
-            $vendor = ApiTransactionContract::when(true, function ($query) use ($ref_number) {
-                $query->where('ref_number', $ref_number);
-            })->where('token', $token)->get();
-
-            if($vendor->isEmpty()){
-                $status = 'failed';
-                $message = 'data not found';
-
-                $response = [
-                    'status' => $status,
-                    'message' => $message,
-                    'data' => $data
-                ];
-
-                return response()->json($response);
-            }
-
-            foreach($vendor as $item){
-                $tran = $item->transaction;
-                $receipt = $this->receiptNumGenerator($tran->number, date('d-m-Y', strtotime($tran->created_at)));
-                $data[] = [
-                    'ssm' => $item->SSM,
-                    'company_name' => $item->nama_syarikat,
-                    'number' => $item->number,
-                    'type' => $item->type,
-                    'receipt_number' => $receipt != "old" ? $receipt : $item->vendor_id.'-'.$item->gateway_reference,
-                    'method' => $item->method,
-                    'amount' => $item->amount,
-                    'status' => $item->status,
-                    'gateway_reference' => $item->gateway_reference,
-                    'created_at' => $item->created_at,
-                    'winner' => $item->winner == 1 ? true : false
-                ];
-            }
-
-            $status = 'success';
+            // Sanctum clients are limited to contract records for their agency.
+            $contractTransactions->whereHas('tender', function ($query) use ($credential) {
+                $query->where('organization_unit_id', $credential->organizationUnitId);
+            });
         }
 
-        $response = [
-            'status' => $status,
-            'message' => $message,
-            'data' => $data
-        ];
+        $vendor = $contractTransactions->get();
 
-        return response()->json($response);
+        if ($vendor->isEmpty()) {
+            return response()->json([
+                'status' => 'failed',
+                'message' => 'data not found',
+                'data' => [],
+            ]);
+        }
+
+        $data = [];
+        foreach ($vendor as $item) {
+            $tran = $item->transaction;
+            $receipt = $this->receiptNumGenerator(
+                $tran->number,
+                date('d-m-Y', strtotime($tran->created_at))
+            );
+
+            $data[] = [
+                'ssm' => $item->SSM,
+                'company_name' => $item->nama_syarikat,
+                'number' => $item->number,
+                'type' => $item->type,
+                'receipt_number' => $receipt != 'old'
+                    ? $receipt
+                    : $item->vendor_id . '-' . $item->gateway_reference,
+                'method' => $item->method,
+                'amount' => $item->amount,
+                'status' => $item->status,
+                'gateway_reference' => $item->gateway_reference,
+                'created_at' => $item->created_at,
+                'winner' => $item->winner == 1,
+            ];
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'message' => null,
+            'data' => $data,
+        ]);
     }
 }

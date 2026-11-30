@@ -952,6 +952,8 @@ Route::middleware(['auth'])->group(function () {
 		Route::get('apitoken/create', [ApiTokenController::class, 'create'])->name('apitoken.create');
 		Route::post('apitoken/store', [ApiTokenController::class, 'store'])->name('apitoken.store');
 		Route::post('apitoken/generate', [ApiTokenController::class, 'generateToken'])->name('apitoken.generate');
+		Route::get('apitoken/{client}/abilities', [ApiTokenController::class, 'editAbilities'])->name('apitoken.abilities.edit');
+		Route::post('apitoken/{client}/abilities', [ApiTokenController::class, 'updateAbilities'])->name('apitoken.abilities.update');
 		Route::post('apitoken/{client}/regenerate', [ApiTokenController::class, 'regenerate'])->name('apitoken.regenerate');
 		Route::post('apitoken/{client}/revoke', [ApiTokenController::class, 'revoke'])->name('apitoken.revoke');
 

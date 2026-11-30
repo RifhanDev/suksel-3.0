@@ -14,6 +14,13 @@ use Illuminate\Support\Facades\Auth;
  */
 class LegacyApiCompatibilityMiddleware
 {
+    /** These new scopes do not exist on legacy ApiToken records. */
+    private const SANCTUM_ONLY_ABILITIES = [
+        'blacklist:read',
+        'prestasi:read',
+        'tender_winner:read',
+    ];
+
     public function handle($request, Closure $next, string $ability, string ...$legacySources)
     {
         $legacySources = $legacySources ?: ['bearer'];
@@ -61,7 +68,13 @@ class LegacyApiCompatibilityMiddleware
             }
 
             if (
-                in_array($ability, ['tender:read', 'transaction:read', 'vendor:read'], true)
+                in_array($ability, [
+                    'tender:read',
+                    'transaction:read',
+                    'vendor:read',
+                    'prestasi:read',
+                    'tender_winner:read',
+                ], true)
                 && empty($sanctumPrincipal->organization_unit_id)
             ) {
                 return response()->json([
@@ -103,6 +116,14 @@ class LegacyApiCompatibilityMiddleware
 
         if (!$this->legacyCredentialIsValid($legacyCredential, $legacyToken)) {
             return $this->unauthorized();
+        }
+
+        if (in_array($ability, self::SANCTUM_ONLY_ABILITIES, true)) {
+            return response()->json([
+                'status' => 'failed',
+                'message' => 'This endpoint requires an API client with an approved Sanctum ability.',
+                'data' => [],
+            ], 403);
         }
 
         $request->attributes->set('api_credential', new ApiCredentialContext(

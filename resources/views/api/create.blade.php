@@ -68,6 +68,14 @@
 								<input class="form-check-input" type="checkbox" name="abilities[]" value="vendor:read" id="ability_vendor" @checked(in_array('vendor:read', old('abilities', []), true))>
 								<label class="form-check-label" for="ability_vendor">Maklumat pembekal</label>
 							</div>
+							<div class="form-check">
+								<input class="form-check-input" type="checkbox" name="abilities[]" value="prestasi:read" id="ability_prestasi" @checked(in_array('prestasi:read', old('abilities', []), true))>
+								<label class="form-check-label" for="ability_prestasi">Maklumat prestasi petender</label>
+							</div>
+							<div class="form-check">
+								<input class="form-check-input" type="checkbox" name="abilities[]" value="tender_winner:read" id="ability_tender_winner" @checked(in_array('tender_winner:read', old('abilities', []), true))>
+								<label class="form-check-label" for="ability_tender_winner">Maklumat pemenang tender</label>
+							</div>
 							<div class="form-text">Pilih hanya API yang telah diluluskan untuk klien ini.</div>
 						</fieldset>
 					</div>
