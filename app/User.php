@@ -281,13 +281,21 @@ class User extends Authenticatable
 
 	public function scopePendingApproval($query)
 	{
-		if (auth()->user()->hasRole('Agency Admin')) {
-			$query = $query->whereIn('role_applied', Role::availableRoles()->pluck('id'));
-		}
-
+		// Agency users only (not vendors):
+		// 1) New registration — confirmed, waiting agency approve (approved IS NULL)
+		// 2) Legacy / ARR — active but ARR empty or 0 (STOS 3.0 ARR not cleared yet)
 		return $query
+			->whereNull('vendor_id')
+			->whereNotNull('organization_unit_id')
 			->where('confirmed', 1)
-			->whereNull('approved');
+			->where(function ($q) {
+				$q->whereNull('approved')
+					->orWhere(function ($arrPending) {
+						$arrPending->where(function ($arr) {
+							$arr->whereNull('arr')->orWhere('arr', 0);
+						});
+					});
+			});
 	}
 
 	/** Months after arr_sent_at before periodic account review email and deactivation. */
@@ -350,11 +358,41 @@ class User extends Authenticatable
 
 	public function isPendingAgencyApproval(): bool
 	{
-		return is_null($this->approved)
-			&& (int) $this->confirmed === 1
-			&& ! is_null($this->password_changed_at)
-			&& ! is_null($this->organization_unit_id)
-			&& is_null($this->vendor_id);
+		if (! is_null($this->vendor_id) || is_null($this->organization_unit_id)) {
+			return false;
+		}
+
+		if ((int) $this->confirmed !== 1) {
+			return false;
+		}
+
+		// New application (after email verify + password set).
+		if (is_null($this->approved) && ! is_null($this->password_changed_at)) {
+			return true;
+		}
+
+		// Legacy / ARR clearance — active but ARR empty or pending (0).
+		if ($this->needsArrClearance()) {
+			return true;
+		}
+
+		return false;
+	}
+
+	/**
+	 * Active agency user whose ARR is not cleared (null = legacy 2.0, 0 = pending review).
+	 */
+	public function needsArrClearance(): bool
+	{
+		if (! is_null($this->vendor_id) || is_null($this->organization_unit_id)) {
+			return false;
+		}
+
+		if ((int) $this->confirmed !== 1) {
+			return false;
+		}
+
+		return $this->arr === null || (int) $this->arr === 0;
 	}
 
 	public function canBeApprovedByAuthUser(): bool
@@ -468,12 +506,12 @@ class User extends Authenticatable
 
 	public static function pendingApprovalCount()
 	{
-		$query = self::whereNull('approved')
-			->where('confirmed', 1)
-			->whereNull('vendor_id');
-		if (auth()->user()->hasRole('Agency Admin')) {
-			$query->where('organization_unit_id', auth()->user()->organization_unit_id);
+		$query = self::pendingApproval();
+		$auth = auth()->user();
+		if ($auth && $auth->hasRole('Agency Admin') && ! $auth->hasRole('Admin')) {
+			$query->where('organization_unit_id', $auth->organization_unit_id);
 		}
+
 		return $query->count();
 	}
 

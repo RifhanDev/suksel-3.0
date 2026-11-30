@@ -164,7 +164,7 @@ class UsersController extends Controller
 		}
 
 		return [
-			'pendingApprovalCount' => (clone $base)->whereNull('approved')->where('confirmed', 1)->count(),
+			'pendingApprovalCount' => User::pendingApprovalCount(),
 			'activeCount' => (clone $base)->where('approved', 1)->where('confirmed', 1)->count(),
 			'inactiveCount' => (clone $base)->where('approved', 1)->where('confirmed', 0)->count(),
 			'pendingReviewCount' => User::pendingReview()->count(),
@@ -650,42 +650,68 @@ class UsersController extends Controller
 		}
 
 		if ($request->ajax()) {
-			$users = User::with('agency')->pendingApproval();
+			$auth = auth()->user();
+			$isAdmin = $auth->hasRole('Admin');
 
-			if (!auth()->user()->hasRole('Admin')) {
-				$users = $users->where('organization_unit_id', auth()->user()->organization_unit_id);
+			$users = User::with(['agency:id,name'])->pendingApproval();
+
+			if (! $isAdmin) {
+				$users->where('users.organization_unit_id', $auth->organization_unit_id);
 			}
 
-			$users = $users->select([
+			$users->select([
 				'users.id',
 				'users.name',
 				'users.email',
 				'users.organization_unit_id',
-				'users.confirmed'
+				'users.vendor_id',
+				'users.confirmed',
+				'users.approved',
+				'users.arr',
+				'users.password_changed_at',
 			]);
 
 			return Datatables::of($users)
-				->editColumn('first_name', function ($user) {
-					return $user->name;
+				->editColumn('name', function ($user) {
+					return e($user->name);
+				})
+				->editColumn('email', function ($user) {
+					return e($user->email);
 				})
 				->editColumn('organization_unit_id', function ($user) {
-					if ($user->agency) {
-						return $user->agency->name;
-					}
+					return $user->agency ? e($user->agency->name) : '';
+				})
+				->filterColumn('organization_unit_id', function ($query, $keyword) {
+					$query->whereHas('agency', function ($q) use ($keyword) {
+						$q->where('name', 'like', '%' . $keyword . '%');
+					});
 				})
 				->editColumn('confirmed', function ($user) {
-					return $user->status();
+					$label = $user->status();
+					if ($user->needsArrClearance() && ! is_null($user->approved)) {
+						$label .= ' · ARR belum disahkan';
+					} elseif (is_null($user->approved)) {
+						$label .= ' · Menunggu kelulusan';
+					}
+
+					return e($label);
 				})
 				->addColumn('actions', function ($data) {
-					$actions = [];
-					$actions[] = $data->canShow() ? link_to_route('users.approval', 'Sahkan', $data->id, ['class' => 'btn btn-sm btn-primary rounded-8 px-3']) : '';
+					if (! $data->canBeApprovedByAuthUser()) {
+						return '';
+					}
 
-					return '<div class="d-flex gap-2 flex-wrap">' . implode('', $actions) . '</div>';
+					return '<div class="d-flex gap-2 flex-wrap">'
+						. link_to_route('users.approval', 'Sahkan', $data->id, ['class' => 'btn btn-sm btn-primary rounded-8 px-3'])
+						. '</div>';
 				})
 				->removeColumn('id')
-				->removeColumn('last_name')
-				->rawColumns(['name', 'email', 'organization_unit_id', 'confirmed', 'actions'])
-				->make();
+				->removeColumn('vendor_id')
+				->removeColumn('approved')
+				->removeColumn('arr')
+				->removeColumn('password_changed_at')
+				->rawColumns(['actions'])
+				->make(true);
 		}
 
 		return view('users.pending-approval');
@@ -698,7 +724,7 @@ class UsersController extends Controller
 		if ($request->ajax()) {
 			return $this->_ajax_denied();
 		}
-		if (! auth()->user()->canApprove() || ! $currentUser->canShow()) {
+		if (! $currentUser->canBeApprovedByAuthUser()) {
 			return $this->_access_denied();
 		}
 
@@ -710,7 +736,9 @@ class UsersController extends Controller
 				->toArray();
 		}
 
-		return view('users.approval', compact('currentUser', 'predefinedRemarks'));
+		$arrClearanceOnly = ! is_null($currentUser->approved) && $currentUser->needsArrClearance();
+
+		return view('users.approval', compact('currentUser', 'predefinedRemarks', 'arrClearanceOnly'));
 	}
 
 	public function storeApproval(Request $request, $id)
@@ -718,9 +746,11 @@ class UsersController extends Controller
 		$user = User::findOrFail($id);
 		$data = $request->all();
 
-		if (! auth()->user()->canApprove() || ! $user->canShow()) {
+		if (! $user->canBeApprovedByAuthUser()) {
 			return $this->_access_denied();
 		}
+
+		$arrClearanceOnly = ! is_null($user->approved) && $user->needsArrClearance();
 
 		if (!auth()->user()->hasRole('Admin')) {
 			$data['organization_unit_id'] = auth()->user()->organization_unit_id;
@@ -730,8 +760,16 @@ class UsersController extends Controller
 			$data['organization_unit_id'] = null;
 		}
 
-		$data['remark'] = $data['approved'] == 1 ? $data['remark_txt'] : $data['remark_dropdown'];
+		$approved = (string) ($data['approved'] ?? '');
+		$data['remark'] = $approved === '1'
+			? ($data['remark_txt'] ?? '')
+			: ($data['remark_dropdown'] ?? '');
 		$data['approver_id'] = auth()->id();
+
+		// Keep legacy approved=1 if this is ARR clearance reject (deactivate only).
+		if ($arrClearanceOnly && $approved !== '1') {
+			$data['approved'] = $user->approved;
+		}
 
 		User::setRules('storeApproval');
 		$user->fill($data);
@@ -740,38 +778,51 @@ class UsersController extends Controller
 			return $this->_validation_error($user);
 		}
 
-		if ($user->approved == 1) {
-			$this->applyAgencyUserApprovalActivation($user);
-		} else {
-			$user->save();
-		}
-
 		$data['roles'] = $this->filterAssignableRoleIds($data['roles'] ?? []);
-		$user->roles()->sync($data['roles']);
 
 		if ($request->ajax()) {
 			return $user;
 		}
 
-		if ($user->approved == 1) {
-			$this->sendApplicationApprovedEmail($user);
-		} else {
-			// Mail::send('users.emails.application-rejected', ['user' => $user], function ($message) use ($user) {
-			// 	$message->to($user->email);
-			// 	$message->subject('Status Permohonan Akaun Agensi');
-			// });
+		if ($approved === '1') {
+			$this->applyAgencyUserApprovalActivation($user);
+			$user->roles()->sync($data['roles']);
+			if (! $arrClearanceOnly) {
+				$this->sendApplicationApprovedEmail($user);
+			}
+			UserHistory::log($user->id, $arrClearanceOnly ? 'arr-clearance' : 'approval');
+			$message = $arrClearanceOnly
+				? 'ARR pengguna telah disahkan.'
+				: $this->updated_message;
+		} elseif ($arrClearanceOnly) {
+			// Legacy account: reject = deactivate, never delete.
+			$user->confirmed = 0;
+			$user->remark = $data['remark'] !== '' ? $data['remark'] : $user->remark;
+			$user->save();
+			$user->roles()->sync($data['roles']);
 
-			$to			= trim($user->email);
-			$subject 	= 'Status Permohonan Akaun Agensi';
-			$send_status = $this->sendMail("html", $to, $subject, "", "users.emails.application-rejected", ['user' => $user]);
+			$to = trim($user->email);
+			$subject = 'Status Permohonan Akaun Agensi';
+			$this->sendMail('html', $to, $subject, '', 'users.emails.application-rejected', ['user' => $user]);
+
+			UserHistory::log($user->id, 'arr-clearance-rejected');
+			$message = 'Permohonan ARR ditolak. Akaun telah dinyahaktifkan (tidak dipadam).';
+		} else {
+			$user->save();
+			$user->roles()->sync($data['roles']);
+
+			$to = trim($user->email);
+			$subject = 'Status Permohonan Akaun Agensi';
+			$this->sendMail('html', $to, $subject, '', 'users.emails.application-rejected', ['user' => $user]);
 
 			$user->delete();
+			UserHistory::log($user->id, 'approval');
+			$message = $this->updated_message;
 		}
 
 		session()->remove('_old_input');
-		UserHistory::log($user->id, 'approval');
 
-		return redirect('users/pending-approval')->with('success', $this->updated_message);
+		return redirect('users/pending-approval')->with('success', $message);
 	}
 
 	public function approveUser(Request $request, $id)
