@@ -13,7 +13,7 @@
                     <div>
                         <h6 class="stats-card-title mb-1 text-nowrap">Semak Akaun Belum Selesai</h6>
                         <h2 class="stats-card-value text-warning" style="font-size: 1.5rem;">
-                            {{ number_format(App\User::pendingReviewCount(), 0) }}</h2>
+                            {{ number_format($pendingReviewCount ?? 0, 0) }}</h2>
                         <small class="text-warning fw-bold text-nowrap">Menunggu Semakan</small>
                     </div>
                 </div>
@@ -32,7 +32,7 @@
                     <div>
                         <h6 class="stats-card-title mb-1 text-nowrap">Semak Akaun Selesai</h6>
                         <h2 class="stats-card-value text-success" style="font-size: 1.5rem;">
-                            {{ number_format(App\User::reviewedCount(), 0) }}</h2>
+                            {{ number_format($reviewedCount ?? 0, 0) }}</h2>
                         <small class="text-success fw-bold text-nowrap">Selesai Disemak</small>
                     </div>
                 </div>

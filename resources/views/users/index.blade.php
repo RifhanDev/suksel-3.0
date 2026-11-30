@@ -28,7 +28,7 @@
                         </div>
                     </div>
                     <div class="stats-card-body">
-                        <h2 class="stats-card-value">{{ number_format(App\User::pendingApprovalCount(), 0) }}</h2>
+                        <h2 class="stats-card-value">{{ number_format($pendingApprovalCount, 0) }}</h2>
                     </div>
                     <div class="stats-card-footer">
                         <a href="{{ asset('users/pending-approval') }}" class="stats-card-link">
@@ -58,7 +58,7 @@
                         </div>
                     </div>
                     <div class="stats-card-body">
-                        <h2 class="stats-card-value">{{ number_format(App\User::activeCount(), 0) }}</h2>
+                        <h2 class="stats-card-value">{{ number_format($activeCount, 0) }}</h2>
                     </div>
                     <div class="stats-card-footer">
                         <span class="text-muted small fw-medium d-flex align-items-center gap-1">
@@ -89,7 +89,7 @@
                         </div>
                     </div>
                     <div class="stats-card-body">
-                        <h2 class="stats-card-value">{{ number_format(App\User::inactiveCount(), 0) }}</h2>
+                        <h2 class="stats-card-value">{{ number_format($inactiveCount, 0) }}</h2>
                     </div>
                     <div class="stats-card-footer">
                         <span class="text-muted small fw-medium d-flex align-items-center gap-1">
@@ -164,6 +164,9 @@
             var target = $(this);
             var path = target.data('path');
             var DT = target.DataTable({
+                processing: true,
+                serverSide: true,
+                pageLength: 25,
                 ajax: path,
                 columns: [{
                         data: 'name',
@@ -175,11 +178,13 @@
                     },
                     {
                         data: 'roles_column',
-                        name: 'roles_column'
+                        name: 'roles_column',
+                        orderable: false
                     },
                     {
                         data: 'organization_unit_id',
-                        name: 'organization_unit_id'
+                        name: 'organization_unit_id',
+                        orderable: false
                     },
                     {
                         data: 'confirmed',
@@ -191,7 +196,9 @@
                     },
                     {
                         data: 'actions',
-                        name: 'actions'
+                        name: 'actions',
+                        orderable: false,
+                        searchable: false
                     }
                 ],
                 stateSave: true,

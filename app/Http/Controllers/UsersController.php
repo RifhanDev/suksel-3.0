@@ -40,67 +40,136 @@ class UsersController extends Controller
 			return $this->_access_denied();
 		}
 		if ($request->ajax()) {
-			// Group role filter so agency scope cannot be bypassed by orWhereHas.
-			$users = User::with('roles', 'agency', 'vendor')->where(function ($query) {
-				$query->has('roles', '=', 0)->orWhereHas('roles', function ($q) {
-					$q->where('name', '!=', 'Vendor');
-				});
-			});
+			$auth = auth()->user();
+			$isAdmin = $auth->hasRole('Admin');
+			// Resolve once — ability()/hasRole() per row was a major cost on large pages.
+			$canShowUsers = $auth->ability(['Admin', 'Agency Admin'], ['User:show']);
+			$canLoginAs = $auth->ability(['Admin'], ['User:login']);
+			$authOuId = (int) $auth->organization_unit_id;
 
-			if (!auth()->user()->hasRole('Admin')) {
-				$users = $users->where('organization_unit_id', auth()->user()->organization_unit_id);
+			// Staff users only: no vendor_id, and either no roles or at least one non-Vendor role.
+			$users = User::query()
+				->with([
+					'roles:id,name',
+					'agency:id,name',
+				])
+				->whereNull('users.vendor_id')
+				->where(function ($query) {
+					$query->whereDoesntHave('roles')
+						->orWhereHas('roles', function ($q) {
+							$q->where('name', '!=', 'Vendor');
+						});
+				});
+
+			if (! $isAdmin) {
+				$users->where('users.organization_unit_id', $authOuId);
 			}
 
-			$users = $users->select([
+			$users->select([
 				'users.id',
 				'users.name',
 				'users.email',
 				'users.organization_unit_id',
+				'users.vendor_id',
 				'users.confirmed',
-				'users.arr'
+				'users.arr',
 			]);
 
 			return Datatables::of($users)
-				->editColumn('first_name', function ($user) {
-					return $user->name;
+				->editColumn('name', function ($user) {
+					return e($user->name);
+				})
+				->editColumn('email', function ($user) {
+					return e($user->email);
 				})
 				->addColumn('roles_column', function ($user) {
-					return '<ul>' . implode('', array_map(function ($name) {
-						return '<li>' . $name . '</li>';
-					}, $user->roles->pluck('name')->toArray())) . '</ul>';
+					$names = $user->roles->pluck('name')->all();
+					if ($names === []) {
+						return '<span class="text-muted">—</span>';
+					}
+
+					return '<ul class="mb-0 ps-3">' . implode('', array_map(static function ($name) {
+						return '<li>' . e($name) . '</li>';
+					}, $names)) . '</ul>';
+				})
+				->filterColumn('roles_column', function ($query, $keyword) {
+					$query->whereHas('roles', function ($q) use ($keyword) {
+						$q->where('name', 'like', '%' . $keyword . '%');
+					});
 				})
 				->editColumn('organization_unit_id', function ($user) {
-					if ($user->agency) {
-						return $user->agency->name;
-					}
+					return $user->agency ? e($user->agency->name) : '';
+				})
+				->filterColumn('organization_unit_id', function ($query, $keyword) {
+					$query->whereHas('agency', function ($q) use ($keyword) {
+						$q->where('name', 'like', '%' . $keyword . '%');
+					});
 				})
 				->editColumn('confirmed', function ($user) {
 					return $user->status();
 				})
 				->editColumn('arr', function ($user) {
-					if ($user->arr == 1) {
+					if ((int) $user->arr === 1) {
 						return 'Telah Disemak';
-					} elseif ($user->arr == 0) {
-						return 'Belum Disemak';
-					} else {
-						return 'Tiada';
 					}
+					if ((int) $user->arr === 0 && $user->arr !== null) {
+						return 'Belum Disemak';
+					}
+
+					return 'Tiada';
 				})
-				->addColumn('actions', function ($data) {
+				->addColumn('actions', function ($data) use ($isAdmin, $canShowUsers, $canLoginAs, $authOuId) {
+					$canManage = $canShowUsers && (
+						$isAdmin
+						|| (! empty($data->vendor_id))
+						|| ((int) $data->organization_unit_id === $authOuId)
+					);
+
 					$actions = [];
-					$actions[] = $data->canShow() ? link_to_route('users.edit', 'Kemaskini', $data->id, ['class' => 'btn btn-sm btn-warning rounded-8 px-3']) : '';
-					$actions[] = $data->canShow() ? link_to_route('users.histories', 'Aktiviti Pengguna', $data->id, ['class' => 'btn btn-sm btn-info text-white rounded-8 px-3']) : '';
-					$actions[] = $data->canLogin() ? link_to_route('users.login', 'Login Sebagai', $data->id, ['class' => 'btn btn-sm btn-danger rounded-8 px-3']) : '';
+					if ($canManage) {
+						$actions[] = link_to_route('users.edit', 'Kemaskini', $data->id, ['class' => 'btn btn-sm btn-warning rounded-8 px-3']);
+						$actions[] = link_to_route('users.histories', 'Aktiviti Pengguna', $data->id, ['class' => 'btn btn-sm btn-info text-white rounded-8 px-3']);
+					}
+					if ($canLoginAs) {
+						$actions[] = link_to_route('users.login', 'Login Sebagai', $data->id, ['class' => 'btn btn-sm btn-danger rounded-8 px-3']);
+					}
 
 					return '<div class="d-flex flex-wrap justify-content-center gap-2 mx-auto" style="width: 280px;">' . implode('', $actions) . '</div>';
 				})
 				->removeColumn('id')
-				->removeColumn('last_name')
-				->rawColumns(['name', 'email', 'roles_column', 'organization_unit_id', 'confirmed', 'arr', 'actions'])
-				->make();
+				->removeColumn('vendor_id')
+				->rawColumns(['roles_column', 'organization_unit_id', 'actions'])
+				->make(true);
 		}
 
-		return view('users.index');
+		$stats = $this->usersIndexStats();
+
+		return view('users.index', $stats);
+	}
+
+	/**
+	 * Dashboard counters for /users (scoped for Agency Admin).
+	 *
+	 * @return array{pendingApprovalCount:int,activeCount:int,inactiveCount:int,pendingReviewCount:int,reviewedCount:int}
+	 */
+	protected function usersIndexStats(): array
+	{
+		$auth = auth()->user();
+		$ouId = (int) $auth->organization_unit_id;
+		$agencyScoped = $auth->hasRole('Agency Admin') && ! $auth->hasRole('Admin');
+
+		$base = User::query()->whereNull('vendor_id');
+		if ($agencyScoped) {
+			$base->where('organization_unit_id', $ouId);
+		}
+
+		return [
+			'pendingApprovalCount' => (clone $base)->whereNull('approved')->where('confirmed', 1)->count(),
+			'activeCount' => (clone $base)->where('approved', 1)->where('confirmed', 1)->count(),
+			'inactiveCount' => (clone $base)->where('approved', 1)->where('confirmed', 0)->count(),
+			'pendingReviewCount' => User::pendingReview()->count(),
+			'reviewedCount' => User::reviewed()->count(),
+		];
 	}
 
 	/**
