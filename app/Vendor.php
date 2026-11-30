@@ -323,6 +323,30 @@ class Vendor extends Model
 	}
 
 	/**
+	 * Keep vendors.expiry_date / registration_paid in sync with subscriptions.
+	 *
+	 * Eloquent accessors for those attributes read from subscriptions, so
+	 * $vendor->expiry_date = …; $vendor->save() is unreliable for the column.
+	 * Eligibility SQL still filters on the column — update via query builder.
+	 */
+	public static function syncExpiryDateForId(int $vendorId): void
+	{
+		if ($vendorId < 1) {
+			return;
+		}
+
+		$latestEnd = Subscription::query()
+			->where('vendor_id', $vendorId)
+			->max('end_date');
+
+		static::whereKey($vendorId)->update([
+			'expiry_date' => $latestEnd ?: '1970-01-01',
+			'registration_paid' => $latestEnd ? 1 : 0,
+			'updated_at' => now(),
+		]);
+	}
+
+	/**
 	 * Relationships
 	 */
 
