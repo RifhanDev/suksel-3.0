@@ -148,10 +148,21 @@ class Subscription extends Model
 		parent::boot();
 
 		self::created(function ($model) {
-			$vendor                     = $model->vendor;
-			$vendor->registration_paid  = 1;
-			$vendor->expiry_date        = $model->end_date;
-			$vendor->save();
+			Vendor::syncExpiryDateForId((int) $model->vendor_id);
+		});
+
+		self::updated(function ($model) {
+			if ($model->wasChanged(['end_date', 'start_date', 'vendor_id'])) {
+				Vendor::syncExpiryDateForId((int) $model->vendor_id);
+				$originalVendorId = (int) $model->getOriginal('vendor_id');
+				if ($originalVendorId > 0 && $originalVendorId !== (int) $model->vendor_id) {
+					Vendor::syncExpiryDateForId($originalVendorId);
+				}
+			}
+		});
+
+		self::deleted(function ($model) {
+			Vendor::syncExpiryDateForId((int) $model->vendor_id);
 		});
 
 		self::created(function () {

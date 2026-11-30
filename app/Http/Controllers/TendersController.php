@@ -2089,9 +2089,7 @@ class TendersController extends Controller
 			$eligibles = TenderEligible::with('vendor')->whereTenderId($tender->id)
 				->whereIn('tender_eligibles.email', [1, 2, 3, 4])
 				->whereHas('vendor', function ($query) {
-					$query->canParticipate()
-						->where('registration_paid', 1)
-						->whereDate('expiry_date', '>=', date('Y-m-d'));
+					$query->canParticipate();
 				})
 				->select(
 					'tender_eligibles.id',
@@ -2213,9 +2211,7 @@ class TendersController extends Controller
 			->whereIn('email', [1, 4])
 			->whereNull('sent_at')
 			->whereHas('vendor', function ($query) {
-				$query->canParticipate()
-					->where('registration_paid', 1)
-					->whereDate('expiry_date', '>=', date('Y-m-d'));
+				$query->canParticipate();
 			})
 			->get();
 

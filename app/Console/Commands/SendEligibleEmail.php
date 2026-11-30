@@ -40,9 +40,7 @@ class SendEligibleEmail extends Command
             ->whereNull('sent_at')
             ->where('email', 1)
             ->whereHas('vendor', function ($q) {
-                $q->canParticipate()
-                    ->where('registration_paid', 1)
-                    ->whereDate('expiry_date', '>=', date('Y-m-d'));
+                $q->canParticipate();
             })
             ->orderByDesc('tender_id')
             ->orderBy('id');

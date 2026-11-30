@@ -960,13 +960,12 @@ PS;
             is_array($vendor_ids) ? $vendor_ids : $vendor_ids->all()
         )));
 
-        // Apply the same registration, approval, active subscription, and
-        // blacklist rules used by Vendor::canParticipateInTenders().
+        // Use activeSubscription via canParticipate() — do NOT filter on
+        // vendors.expiry_date / registration_paid columns (those can lag behind
+        // subscriptions while Eloquent accessors already read subscriptions).
         if (!empty($vendor_ids)) {
             $vendor_ids = Vendor::query()->whereIn('id', $vendor_ids)
                 ->canParticipate()
-                ->where('registration_paid', 1)
-                ->whereDate('expiry_date', '>=', date('Y-m-d'))
                 ->pluck('id')->all();
         }
 

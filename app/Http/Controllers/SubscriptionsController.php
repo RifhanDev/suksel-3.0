@@ -96,8 +96,7 @@ class SubscriptionsController extends Controller
 		if (!$subscription->save()) {
 			return $this->_validation_error($subscription);
 		}
-		$parent->expiry_date = $data['end_date'];
-		$parent->save();
+		// Column sync is handled by Subscription::created → Vendor::syncExpiryDateForId().
 		if ($request->ajax()) {
 			return response()->json($subscription, 201);
 		}
