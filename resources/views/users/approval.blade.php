@@ -4,6 +4,7 @@
 	@php
 		$currentUser = $currentUser ?: Auth::user();
 		$predefinedRemarks = $predefinedRemarks ?? [];
+		$arrClearanceOnly = $arrClearanceOnly ?? false;
 		$selectedRoles = old('roles', $currentUser->roles->pluck('id')->toArray());
 		if (empty($selectedRoles) && $currentUser->role_applied) {
 			$selectedRoles = [(int) $currentUser->role_applied];
@@ -29,7 +30,13 @@
 					</span>
 				@endif
 			</div>
-			<p class="text-muted small m-0 mt-1">Semak maklumat pengguna dan luluskan atau tolak permohonan akaun.</p>
+			<p class="text-muted small m-0 mt-1">
+				@if ($arrClearanceOnly)
+					Pengguna aktif dari sistem lama — sahkan ARR supaya akaun lengkap di STOS 3.0.
+				@else
+					Semak maklumat pengguna dan luluskan atau tolak permohonan akaun.
+				@endif
+			</p>
 		</div>
 	</div>
 
@@ -60,8 +67,13 @@
 					</div>
 					<div class="small lh-sm">
 						<strong>Perhatian</strong>
-						Jika diluluskan, akaun akan diaktifkan (ARR) dan emel status akan dihantar kepada pengguna.
-						Jika ditolak, akaun akan dipadam dan emel penolakan akan dihantar.
+						@if ($arrClearanceOnly)
+							Jika diluluskan, status ARR akan diset kepada disahkan.
+							Jika ditolak, akaun sedia ada akan dinyahaktifkan (tidak dipadam).
+						@else
+							Jika diluluskan, akaun akan diaktifkan (ARR) dan emel status akan dihantar kepada pengguna.
+							Jika ditolak, akaun akan dipadam dan emel penolakan akan dihantar.
+						@endif
 					</div>
 				</div>
 

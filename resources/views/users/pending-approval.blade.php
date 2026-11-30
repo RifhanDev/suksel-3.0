@@ -61,6 +61,9 @@
             var path = target.data('path');
 
             var DT = target.DataTable({
+                processing: true,
+                serverSide: true,
+                pageLength: 25,
                 ajax: path,
                 columns: [{
                         data: 'name',
@@ -72,7 +75,8 @@
                     },
                     {
                         data: 'organization_unit_id',
-                        name: 'organization_unit_id'
+                        name: 'organization_unit_id',
+                        orderable: false
                     },
                     {
                         data: 'confirmed',
@@ -80,10 +84,11 @@
                     },
                     {
                         data: 'actions',
-                        name: 'actions'
+                        name: 'actions',
+                        orderable: false,
+                        searchable: false
                     }
                 ],
-                serverSide: true,
                 stateSave: true,
                 language: {
                     sEmptyTable: "Tiada data",

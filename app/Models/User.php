@@ -224,13 +224,18 @@ class User extends Authenticatable
 
 	public function scopePendingApproval($query)
 	{
-		if (auth()->user()->hasRole('Agency Admin')) {
-			$query = $query->whereIn('role_applied', Role::availableRoles()->pluck('id'));
-		}
-
 		return $query
+			->whereNull('vendor_id')
+			->whereNotNull('organization_unit_id')
 			->where('confirmed', 1)
-			->whereNull('approved');
+			->where(function ($q) {
+				$q->whereNull('approved')
+					->orWhere(function ($arrPending) {
+						$arrPending->where(function ($arr) {
+							$arr->whereNull('arr')->orWhere('arr', 0);
+						});
+					});
+			});
 	}
 
 	public function scopePendingReview($query)
@@ -372,12 +377,12 @@ class User extends Authenticatable
 
 	public static function pendingApprovalCount()
 	{
-		$query = self::whereNull('approved')
-			->where('confirmed', 1)
-			->whereNull('vendor_id');
-		if (auth()->user()->hasRole('Agency Admin')) {
-			$query->where('organization_unit_id', auth()->user()->organization_unit_id);
+		$query = self::pendingApproval();
+		$auth = auth()->user();
+		if ($auth && $auth->hasRole('Agency Admin') && ! $auth->hasRole('Admin')) {
+			$query->where('organization_unit_id', $auth->organization_unit_id);
 		}
+
 		return $query->count();
 	}
 
