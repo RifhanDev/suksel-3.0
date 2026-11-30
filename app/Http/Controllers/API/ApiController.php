@@ -253,12 +253,72 @@ class ApiController extends Controller
     }
 
     // function API tender agency
-    public function tenderAgency(Request $request){
+    public function tenderAgency(Request $request)
+    {
+        $credential = $request->attributes->get('api_credential');
+        if ($credential instanceof ApiCredentialContext && $credential->mechanism === 'sanctum') {
+            $validator = Validator::make($request->all(), [
+                'ref_number' => ['required', 'string', 'max:255'],
+            ]);
+
+            if ($validator->fails()) {
+                return response()->json([
+                    'status' => 'failed',
+                    'message' => 'Validation error.',
+                    'errors' => $validator->messages(),
+                    'data' => [],
+                ], 422);
+            }
+
+            $refNumber = trim((string) $request->input('ref_number'));
+            $this->recordApiRequestForCredential($request, 'tender agency', [
+                'ref_number' => $refNumber,
+            ]);
+            $agencyName = OrganizationUnit::query()
+                ->whereKey($credential->organizationUnitId)
+                ->value('name');
+
+            $tender = $agencyName
+                ? ApiContractVendorDetail::query()
+                    ->where('ref_number', $refNumber)
+                    ->where('agency_name', $agencyName)
+                    ->first()
+                : null;
+
+            if (! $tender) {
+                return response()->json([
+                    'status' => 'failed',
+                    'message' => 'data not found',
+                    'data' => [],
+                ]);
+            }
+
+            return response()->json([
+                'status' => 'success',
+                'message' => null,
+                'data' => [
+                    'details' => [
+                        'contract_name' => $tender->contract_name,
+                        'ref_number' => $tender->ref_number,
+                        'contract_type' => $tender->contract_type,
+                        'agency_name' => $tender->agency_name,
+                        'advertise_start_date' => $tender->advertise_start_date,
+                        'advertise_stop_date' => $tender->advertise_stop_date,
+                        'document_start_date' => $tender->document_start_date,
+                        'document_stop_date' => $tender->document_stop_date,
+                        'submission_datetime' => $tender->submission_datetime,
+                        'price' => $tender->price,
+                        'tender_rules' => $tender->tender_rules,
+                    ],
+                ],
+            ]);
+        }
+
         $message = null;
         $data = [];
         $status = null;
         $response = [];
-        $token = $request->token;
+        $token = $request->input('token') ?: $request->bearerToken();
         $ref_number = $request->ref_number;
 
         $rules = array(
@@ -322,7 +382,83 @@ class ApiController extends Controller
     }
 
     // function API details vendor
-    public function detailVendor(Request $request){
+    public function detailVendor(Request $request)
+    {
+        $credential = $request->attributes->get('api_credential');
+        if ($credential instanceof ApiCredentialContext && $credential->mechanism === 'sanctum') {
+            $validator = Validator::make($request->all(), [
+                'registration' => ['required', 'string', 'max:128'],
+            ]);
+
+            if ($validator->fails()) {
+                return response()->json([
+                    'status' => 'failed',
+                    'message' => 'Validation error.',
+                    'errors' => $validator->messages(),
+                    'data' => [],
+                ], 422);
+            }
+
+            $registration = trim((string) $request->input('registration'));
+            $this->recordApiRequestForCredential($request, 'detail vendor', [
+                'registration' => $registration,
+            ]);
+            $vendor = Vendor::query()
+                ->where('registration', $registration)
+                ->where('organization_unit_id', $credential->organizationUnitId)
+                ->with(['user', 'uploads', 'vendorCodes'])
+                ->first();
+
+            if (! $this->isExists($vendor)) {
+                return response()->json([
+                    'status' => 'failed',
+                    'message' => 'data not found',
+                    'data' => [],
+                ]);
+            }
+
+            return response()->json([
+                'status' => 'success',
+                'message' => null,
+                'data' => [[
+                    'company_information' => [
+                        'email' => $vendor->user->email,
+                        'registration_no' => $vendor->registration,
+                        'name' => $vendor->name,
+                        'address' => $vendor->address,
+                        'district' => Vendor::$districts[$vendor->district_id] ?? '',
+                        'tel' => $vendor->tel,
+                        'fax' => $vendor->fax,
+                        'code_cert' => $vendor->token,
+                    ],
+                    'mof' => [
+                        'reference' => $vendor->mof_ref_no,
+                        'active_start' => Carbon::parse($vendor->mof_start_date)->format('d-m-Y'),
+                        'active_end' => Carbon::parse($vendor->mof_end_date)->format('d-m-Y'),
+                        'bumi' => $vendor->mof_bumi,
+                        'mof_code' => $vendor->mofCodes->map->only(['code']),
+                    ],
+                    'shareholder' => [
+                        'holder' => $vendor->shareholders,
+                        'summary' => [
+                            'bumi' => $vendor->bumi_percentage . '%',
+                            'nonbumi' => $vendor->nonbumi_percentage . '%',
+                            'foreigner' => $vendor->foreigner_percentage . '%',
+                            'total' => sprintf(
+                                '%.2f',
+                                $vendor->bumi_percentage
+                                    + $vendor->nonbumi_percentage
+                                    + $vendor->foreigner_percentage
+                            ) . '%',
+                        ],
+                    ],
+                    'director' => $vendor->directors,
+                    'project' => $vendor->projects,
+                    'file' => $vendor->uploads->map->only(['name', 'type', 'size', 'created_at', 'url']),
+                ]],
+            ]);
+        }
+
         /* $message = null;
         $data = [];
         $status = null;
@@ -431,7 +567,7 @@ class ApiController extends Controller
         $data = [];
         $status = null;
         $response = [];
-        $token = $request->token;
+        $token = $request->input('token') ?: $request->bearerToken();
         $registration = $request->registration;
 
         $rules = array(

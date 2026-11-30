@@ -55,8 +55,14 @@ Route::prefix('v1')->group(function () {
     Route::middleware('api.compat:transaction:read,bearer,body')->group(function () {
         Route::post('transaction', 'App\Http\Controllers\API\ApiController@transactionApi')->name('transactionApi');
     });
-    Route::post('tender_agency', 'App\Http\Controllers\API\ApiController@tenderAgency')->name('tenderAgencyApi');       //10-FEB-2025  API utk tender agency AUFA & MBSA
-    Route::post('detail_vendor', 'App\Http\Controllers\API\ApiController@detailVendor')->name('detailVendorApi');        //10-FEB-2025  API utk maklumat vendor AUFA & MBSA
+    Route::middleware('api.compat:tender:read,bearer,body')->post(
+        'tender_agency',
+        'App\Http\Controllers\API\ApiController@tenderAgency'
+    )->name('tenderAgencyApi'); //10-FEB-2025  API utk tender agency AUFA & MBSA
+    Route::middleware('api.compat:vendor:read,bearer,body')->post(
+        'detail_vendor',
+        'App\Http\Controllers\API\ApiController@detailVendor'
+    )->name('detailVendorApi'); //10-FEB-2025  API utk maklumat vendor AUFA & MBSA
     Route::middleware('api.compat:transaction:read,bearer,body')->post(
         'transaction_contract',
         'App\Http\Controllers\API\ApiController@transactionContract'
