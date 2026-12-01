@@ -252,6 +252,9 @@ return [
     'vendor_registration_fee' => (float) env('VENDOR_REGISTRATION_FEE', 0.10),
     // Tarikh go-live 3.0. Tender dicipta sebelum tarikh ini tanpa kaedah dokumen = tender 2.0.
     'tender_v3_golive' => env('TENDER_V3_GOLIVE', '2026-11-16'),
+    // CIDB detailed meta accordion + integrate UI (vendor show). Keep false on
+    // production; enable on staging/local for preview only.
+    'vendor_cidb_detailed_meta' => (bool) env('VENDOR_CIDB_DETAILED_META', false),
     'email_blacklists' => [
         'streamyx.com',
         'tm.net.my'
