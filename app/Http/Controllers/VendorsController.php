@@ -400,6 +400,10 @@ class VendorsController extends Controller
 
 	public function integrateCidb(Request $request, $id, VendorCidbSyncService $cidbSyncService)
 	{
+		if (! config('app.vendor_cidb_detailed_meta')) {
+			return $this->_access_denied();
+		}
+
 		if (! auth()->user() || ! auth()->user()->hasRole('Admin')) {
 			return $this->_access_denied();
 		}
