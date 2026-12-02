@@ -958,8 +958,14 @@ class HomeController extends Controller
 		return $redirect;
 	}
 
-	public function companySearch()
+	public function companySearch(Request $request)
 	{
+		// Kembali from Kemaskini Alamat Emel reopens the last company result
+		if ($request->has('kembali') && $vendor = Vendor::find(session('company_search'))) {
+			session()->flash('company_search', $vendor->id);
+			return view('home.view_company', compact('vendor'));
+		}
+
 		return view('home.search_company');
 	}
 
