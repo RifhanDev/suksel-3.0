@@ -122,22 +122,105 @@
         transform: translateY(-1px);
     }
 
-    .btn-check-link {
-        color: #4b5563;
-        font-weight: 600;
-        font-size: 0.85rem;
-        text-decoration: none;
-        display: inline-flex;
-        align-items: center;
-        gap: 0.5rem;
-        padding: 0.4rem 1rem;
-        border-radius: 50px;
-        transition: all 0.2s;
+    /* =========================================
+       SUDAH BERDAFTAR CARD
+       ========================================= */
+    .registered-card {
+        background: var(--sg-red);
+        color: #fff;
+        border-radius: var(--radius-lg);
+        border-top: 4px solid var(--sg-yellow);
+        box-shadow: 0 10px 30px -12px rgba(160, 24, 48, 0.55);
+        padding: 1.5rem 1.25rem;
     }
 
-    .btn-check-link:hover {
-        color: white;
-        background-color: var(--sg-red);
+    .registered-head {
+        display: flex;
+        align-items: center;
+        gap: 0.85rem;
+    }
+
+    .registered-icon {
+        width: 44px;
+        height: 44px;
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 8px;
+        background: rgba(255, 255, 255, 0.14);
+        color: var(--sg-yellow);
+    }
+
+    .registered-title {
+        font-size: 1rem;
+        font-weight: 800;
+        line-height: 1.3;
+        margin: 0;
+        color: #fff;
+    }
+
+    .registered-sub {
+        font-size: 0.78rem;
+        line-height: 1.4;
+        margin: 0.15rem 0 0;
+        color: rgba(255, 255, 255, 0.85);
+    }
+
+    .registered-list {
+        list-style: none;
+        display: grid;
+        gap: 0.55rem;
+        margin: 1.1rem 0 1.25rem;
+        padding: 1rem 0 0;
+        border-top: 1px solid rgba(255, 255, 255, 0.18);
+        font-size: 0.82rem;
+        font-weight: 600;
+        line-height: 1.4;
+    }
+
+    .registered-list li {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.5rem;
+    }
+
+    .registered-list svg {
+        flex-shrink: 0;
+        margin-top: 0.1rem;
+        color: var(--sg-yellow);
+    }
+
+    .btn-registered {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        width: 100%;
+        padding: 0.7rem 0.75rem;
+        border-radius: var(--radius-sm);
+        background: #fff;
+        color: var(--sg-red);
+        font-weight: 700;
+        font-size: 0.85rem;
+        line-height: 1.3;
+        text-align: center;
+        text-decoration: none;
+        transition: background-color 0.2s, color 0.2s;
+    }
+
+    .btn-registered svg {
+        flex-shrink: 0;
+    }
+
+    .btn-registered:hover {
+        background: #fff5f6;
+        color: var(--sg-red-dark);
+    }
+
+    .btn-registered:focus-visible {
+        outline: 2px solid var(--sg-yellow);
+        outline-offset: 2px;
     }
 
     /* =========================================
@@ -167,7 +250,7 @@
 @endsection
 
 @section('content')
-<div class="row justify-content-center py-5">
+<div class="row justify-content-center align-items-start gy-4 py-5">
     <div class="col-lg-7 col-md-9">
         
         <div class="selangor-card">
@@ -305,18 +388,36 @@
 
                 </form>
             </div>
-            
-            <!-- Footer Links -->
-            <div class="py-2 px-4 text-center border-top bg-light">
-                <div class="d-flex flex-column flex-sm-row justify-content-center align-items-center gap-1">
-                    <span class="text-muted small fw-semibold" style="font-size: 0.75rem;">Sudah mempunyai akaun?</span>
-                    <a href="{{ action('HomeController@companySearch') }}" class="btn-check-link">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0" /><path d="M21 21l-6 -6" /></svg>
-						Semak Status Pendaftaran
-                    </a>
+
+        </div>
+    </div>
+
+    <!-- Sudah Berdaftar -->
+    <div class="col-md-9 col-lg-4 col-xxl-3">
+        <div class="registered-card">
+            <div class="registered-head">
+                <div class="registered-icon">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21l18 0" /><path d="M9 8l1 0" /><path d="M9 12l1 0" /><path d="M9 16l1 0" /><path d="M14 8l1 0" /><path d="M14 12l1 0" /><path d="M14 16l1 0" /><path d="M5 21v-16a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v16" /></svg>
+                </div>
+                <div>
+                    <h2 class="registered-title">Sudah Berdaftar?</h2>
+                    <p class="registered-sub">Syarikat anda sudah mempunyai akaun.</p>
                 </div>
             </div>
-
+            <ul class="registered-list">
+                <li>
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5l10 -10" /></svg>
+                    Semak status pendaftaran
+                </li>
+                <li>
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5l10 -10" /></svg>
+                    Kemaskini alamat emel
+                </li>
+            </ul>
+            <a href="{{ action('HomeController@companySearch') }}" class="btn-registered">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0" /><path d="M21 21l-6 -6" /></svg>
+                Semak Status Pendaftaran
+            </a>
         </div>
     </div>
 </div>
