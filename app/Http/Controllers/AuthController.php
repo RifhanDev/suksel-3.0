@@ -18,6 +18,7 @@ use Auth;
 use Mail;
 use Log;
 use Carbon\Carbon;
+use App\Support\AuthSessionMarker;
 use App\Support\UserRegistrationNotifier;
 
 class AuthController extends Controller
@@ -113,6 +114,7 @@ class AuthController extends Controller
                session()->save();
 
                UserHistory::log($user->id, 'sign-in');
+               AuthSessionMarker::mark();
 
                // Password expiry / admin-set password is enforced on every page by RequirePasswordChange,
                // so login no longer stops here and GATE B below always runs.
@@ -398,8 +400,23 @@ class AuthController extends Controller
       // Save session before redirect
       // Added by zayid 7/6/2023
       session()->save();
+      AuthSessionMarker::clear();
 
       return redirect('/');
+   }
+
+   /**
+    * Shown when an idle session expires (SESSION_LIFETIME) and the user hits an auth route.
+    */
+   public function sessionExpired(Request $request)
+   {
+      if (auth()->check()) {
+         return redirect('/');
+      }
+
+      AuthSessionMarker::clear();
+
+      return view('auth.session-expired');
    }
 
    /**
@@ -525,6 +542,7 @@ class AuthController extends Controller
       session()->save();
 
       UserHistory::log($user->id, 'sign-in');
+      AuthSessionMarker::mark();
 
       if ($usedRecoveryCode) {
          $remaining = TwoFactorRecoveryCode::where('user_id', $user->id)->unused()->count();

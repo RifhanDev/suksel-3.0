@@ -1034,6 +1034,7 @@
     {{-- 5. Toggle script: hide button + ribbon tab --}}
     <script src="{{ asset('js/chatbot-widget.js') }}"></script>
 
+    @include('partials.session-idle')
     @yield('scripts')
     @stack('scripts')
 </body>

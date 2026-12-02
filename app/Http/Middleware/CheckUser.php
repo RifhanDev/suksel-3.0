@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\AuthSessionMarker;
 use Closure;
 use Illuminate\Http\Request;
 use Auth;
@@ -22,6 +23,7 @@ class CheckUser
             Auth::logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
+            AuthSessionMarker::clear();
             return redirect()->route('home')->with('error', 'Akaun anda telah dinyahaktif. Hubungi agensi admin / Sistem Admin .');
         }
 
@@ -42,6 +44,7 @@ class CheckUser
                 Auth::logout();
                 $request->session()->invalidate();
                 $request->session()->regenerateToken();
+                AuthSessionMarker::clear();
                 return redirect()->route('home')->with('error', 'Akaun anda tidak disemak. Semak pautan pada e-mail yang telah dihantar sebelum ini atau hubungi Agensi Admin .');
             }
 
@@ -50,6 +53,7 @@ class CheckUser
                 Auth::logout();
                 $request->session()->invalidate();
                 $request->session()->regenerateToken();
+                AuthSessionMarker::clear();
                 return redirect()->route('home')->with('error', 'Akaun anda tidak aktif. Hubungi agensi admin / Sistem Admin .');
             }
     

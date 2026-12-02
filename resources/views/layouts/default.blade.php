@@ -1538,6 +1538,7 @@
 	<script src="{{ asset('js/restrict-upload-types.js') }}"></script>
 
 	@include('partials.global_pdf_viewer')
+	@include('partials.session-idle')
 	@yield('scripts')
 
 	<!-- Login Modal JavaScript -->

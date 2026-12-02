@@ -1874,6 +1874,7 @@
         });
     </script>
 
+    @include('partials.session-idle')
     @yield('scripts')
     @stack('scripts')
 </body>
