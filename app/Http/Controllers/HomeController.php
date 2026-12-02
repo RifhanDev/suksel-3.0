@@ -782,7 +782,8 @@ class HomeController extends Controller
 			// $count_3     = $organizationunit->tenders()->where('publish_prices', '>', 0)->where('publish_winner', 0)->count();
 			$global_news = $organizationunit->news()->where('publish', 1)->orderBy('published_at', 'desc')->take(10)->get();
 			view()->share('global_ou', $organizationunit);
-			return view('organizationunits.agency.show', compact('organizationunit', 'tenders', 'count_1', 'count_2', 'count_3', 'global_news', 'path'));
+			$pendingExceptions = \App\Models\ExceptionTender::pendingTenders($organizationunit->id);
+			return view('organizationunits.agency.show', compact('organizationunit', 'tenders', 'count_1', 'count_2', 'count_3', 'global_news', 'path', 'pendingExceptions'));
 		}
 	}
 

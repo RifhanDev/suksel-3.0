@@ -211,6 +211,25 @@ class OrganizationUnitsController extends Controller
 
 		if ($request->ajax())
 		{
+			// Filter card, same rules as the admin Senarai Tender
+			if ($request->filled('filter_no_tender')) {
+				$keyword = '%' . trim($request->input('filter_no_tender')) . '%';
+				$tenders->where(fn ($q) => $q->where('no_tender', 'like', $keyword)->orWhere('ref_number', 'like', $keyword));
+			}
+
+			if ($request->filled('filter_tajuk')) {
+				$tenders->where('name', 'like', '%' . trim($request->input('filter_tajuk')) . '%');
+			}
+
+			if ($request->filled('filter_tarikh')) {
+				try {
+					$date = Carbon::createFromFormat('!d/m/Y', trim($request->input('filter_tarikh')))->format('Y-m-d');
+					$tenders->where(fn ($q) => $q->whereDate('document_start_date', $date)->orWhereDate('submission_datetime', $date));
+				} catch (\Throwable $e) {
+					$tenders->whereRaw('1 = 0');
+				}
+			}
+
 			$tenders = $tenders->select(
 			[
 				'id',
@@ -414,7 +433,8 @@ class OrganizationUnitsController extends Controller
 		// $count_3     = $organizationunit->tenders()->where('publish_prices', '>', 0)->where('publish_winner', 0)->count();
 		$global_news = $organizationunit->news()->where('publish', 1)->orderBy('published_at', 'desc')->take(10)->get();
 		view()->share('global_ou', $organizationunit);
-		return view('organizationunits.agency.show', compact('organizationunit', 'tenders', 'count_1', 'count_2', 'count_3', 'global_news', 'path'));
+		$pendingExceptions = \App\Models\ExceptionTender::pendingTenders($organizationunit->id);
+		return view('organizationunits.agency.show', compact('organizationunit', 'tenders', 'count_1', 'count_2', 'count_3', 'global_news', 'path', 'pendingExceptions'));
 	}
 
 	public function show(Request $request, $id)
@@ -759,7 +779,7 @@ class OrganizationUnitsController extends Controller
 			$news = $news->select(
 			[
 				'id',
-			'uuid',
+				'published_at',
 				'created_at',
 				'title',
 				'notification',
@@ -801,7 +821,7 @@ class OrganizationUnitsController extends Controller
 			$news = News::where('organization_unit_id', $organizationunit->id)->where('publish', 1)->orderBy('published_at', 'desc');
 			$news = $news->select([
 				'id',
-			'uuid',
+				'published_at',
 				'created_at',
 				'title',
 				'notification',

@@ -119,6 +119,8 @@
         </div>
     </div>
 
+    @include('tenders.partials._pending_exceptions')
+
     <div class="card border shadow-sm mb-2 rounded-3">
         <div class="card-body p-3">
 

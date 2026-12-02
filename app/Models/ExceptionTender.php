@@ -70,6 +70,31 @@ class ExceptionTender extends Model
         }
     }
 
+    // Open tenders with requests still waiting for Lulus/Tolak; non-admins only see their own agency
+    public static function pendingTenders(?int $organizationUnitId = null)
+    {
+        if (!self::canApprove()) {
+            return collect();
+        }
+
+        $user = auth()->user();
+
+        if (!$user->hasRole('Admin')) {
+            if (!$user->organization_unit_id || ($organizationUnitId && $organizationUnitId != $user->organization_unit_id)) {
+                return collect();
+            }
+            $organizationUnitId = $user->organization_unit_id;
+        }
+
+        return \App\Tender::query()
+            ->when($organizationUnitId, fn ($q) => $q->where('organization_unit_id', $organizationUnitId))
+            ->where('submission_datetime', '>', now())
+            ->whereHas('exceptions', fn ($q) => $q->where('status', 0))
+            ->withCount(['exceptions as pending_exceptions' => fn ($q) => $q->where('status', 0)])
+            ->orderBy('submission_datetime')
+            ->get(['id', 'name', 'ref_number', 'no_tender', 'submission_datetime']);
+    }
+
     public static function boot()
     {
         parent::boot();

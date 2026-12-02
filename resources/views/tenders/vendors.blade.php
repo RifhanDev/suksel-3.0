@@ -44,6 +44,18 @@
 			border-color: #dc2626;
 			color: #fff;
 		}
+
+		.vendor-name-link {
+			color: #1d4ed8;
+			font-weight: 600;
+			text-decoration: none;
+			overflow-wrap: anywhere;
+		}
+
+		.vendor-name-link:hover {
+			color: #1e40af;
+			text-decoration: underline;
+		}
 	</style>
 @endsection
 
@@ -159,9 +171,9 @@
 					<div class="table-responsive">
 						<table class="table tender-doc-table table-vcenter mb-0">
 							<thead>
-								<tr>
+								<tr class="text-nowrap">
 									<th style="width: 4%">#</th>
-									<th>
+									<th style="min-width: 240px">
 										<svg xmlns="http://www.w3.org/2000/svg" class="me-1" width="13" height="13" viewBox="0 0 24 24"
 											fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
 											<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
@@ -211,7 +223,7 @@
 									@endif
 
 									@if ($tender->canShowPrices())
-										<th style="width: 10%">
+										<th style="min-width: 120px">
 											<svg xmlns="http://www.w3.org/2000/svg" class="me-1" width="13" height="13" viewBox="0 0 24 24"
 												fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
 												<path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
@@ -219,7 +231,7 @@
 											</svg>
 											Label
 										</th>
-										<th style="width: 10%">
+										<th style="min-width: 110px">
 											<svg xmlns="http://www.w3.org/2000/svg" class="me-1" width="13" height="13" viewBox="0 0 24 24"
 												fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
 												<line x1="12" y1="1" x2="12" y2="23" />
@@ -227,7 +239,7 @@
 											</svg>
 											Harga
 										</th>
-										<th class="text-center" style="width: 10%">
+										<th class="text-center" style="min-width: 130px">
 											<svg xmlns="http://www.w3.org/2000/svg" class="me-1" width="13" height="13" viewBox="0 0 24 24"
 												fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
 												<polygon
@@ -263,37 +275,17 @@
 									<tr>
 										<td class="text-muted">{{ $count }}</td>
 										<td>
-											<div class="d-flex align-items-center gap-2">
-												<div class="flex-fill">
-													<div class="fw-medium" style="color: #1e293b;">
-														{{ $purchase->vendor->name }}</div>
-													@if ($purchase->ref_number)
-														<div class="text-muted small">No. Siri Dokumen:
-															{{ $purchase->ref_number }}</div>
-													@endif
-													@if ($purchase->exception)
-														<div class="small d-flex align-items-center gap-1 mt-1" style="color: #d97706;">
-															<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24"
-																fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-																stroke-linejoin="round">
-																<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-															</svg>
-															Kebenaran Khas
-														</div>
-													@endif
+											<a href="{{ asset('tenders/' . $tender->id . '/vendor/' . $purchase->vendor_id) }}"
+												class="vendor-name-link" title="Lihat maklumat syarikat">{{ $purchase->vendor->name }}</a>
+											@if ($purchase->ref_number)
+												<div class="text-muted small">No. Siri Dokumen:
+													{{ $purchase->ref_number }}</div>
+											@endif
+											@if ($purchase->exception)
+												<div class="mt-1">
+													<span class="badge-status badge-status-success">Kebenaran Khas</span>
 												</div>
-												<div>
-													<a href="{{ asset('tenders/' . $tender->id . '/vendor/' . $purchase->vendor_id) }}"
-														class="tender-menu-btn tender-menu-btn-primary">
-														<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24"
-															fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-															<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-															<circle cx="12" cy="12" r="3" />
-														</svg>
-														Maklumat Syarikat
-													</a>
-												</div>
-											</div>
+											@endif
 										</td>
 
 										@if (!$tender->only_advertise)
@@ -355,7 +347,7 @@
 												<input type="text" name="project_timeline"
 													value="{{ $purchase->winner ? $purchase->project_timeline : '' }}"
 													@if (!$purchase->winner) disabled="disabled" @endif placeholder="Tempoh Siap"
-													class="form-control form-control-sm mt-2">
+													class="form-control form-control-sm mt-2 {{ $purchase->winner ? '' : 'd-none' }}">
 											</td>
 										@endif
 
@@ -538,10 +530,9 @@
 		$(document).ready(function() {
 			$("input[name=winner]").change(function() {
 				if ($(this).is(':checked')) {
-					$('input[name=project_timeline]').each(function(elem) {
-						$(elem).attr('disabled', 'disabled');
-					});
-					$(this).parents('td').find('input[name=project_timeline]').attr('disabled', false);
+					// Only the chosen winner shows and submits Tempoh Siap
+					$('input[name=project_timeline]').prop('disabled', true).addClass('d-none');
+					$(this).closest('td').find('input[name=project_timeline]').prop('disabled', false).removeClass('d-none');
 				}
 			});
 			$("input.checker").change(function() {

@@ -1,103 +1,67 @@
 @extends('layouts.v3.master')
+
+@push('styles')
+	<style>
+		/* Title and summary cells come from the controller as h4 and p */
+		.DT-news td h4 {
+			margin: 0 0 4px;
+			font-size: 0.9rem;
+			font-weight: 700;
+			color: #1e293b;
+		}
+
+		.DT-news td p {
+			margin: 0;
+			font-size: 0.82rem;
+			color: #64748b;
+		}
+
+		.DT-news td .btn-xs {
+			padding: 0.25rem 0.75rem;
+			font-size: 0.8rem;
+			border-radius: 8px;
+			white-space: nowrap;
+		}
+	</style>
+@endpush
+
 @section('content')
-	<div class="row">
-		<div class="col-lg-9">
-			<div class="page-header">
-				<div class="page-title">
-					<div class="page-pretitle">
-						Sistem Tender Online
-					</div>
-				</div>
-			</div>
+	@include('organizationunits.agency._header', ['activeTab' => 'news'])
 
-			<h2 class="page-title">
-				<i class="ti ti-building me-2"></i>{{ $organizationunit->name }}
-			</h2>
-			<br>
-
-			@if (Auth::check())
-				<div class="btn-group mb-3">
-					@if (Auth::user()->hasRole('Admin'))
-						<a href="{{ asset('agency/' . $organizationunit->id . '/edit') }}" class="btn btn-warning btn-sm">
-							<i class="ti ti-edit me-1"></i>Kemaskini Agensi
-						</a>
-					@endif
-					@if (Auth::user()->ability(['Admin', 'Agency Admin', 'Agency User'], []))
-						<a href="{{ asset('tenders/create') }}" class="btn btn-primary btn-sm">
-							<i class="ti ti-plus me-1"></i>Tambah Tender / Sebut Harga
-						</a>
-					@endif
+	<div class="content-card mb-4">
+		<div class="content-card-header">
+			<h3 class="content-card-title d-flex align-items-center gap-2 mb-0">
+				<div class="d-flex align-items-center justify-content-center bg-danger bg-opacity-10 text-danger rounded-2" style="width: 36px; height: 36px;">
+					<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+						stroke-linecap="round" stroke-linejoin="round">
+						<path d="M16 6h3a1 1 0 0 1 1 1v11a2 2 0 0 1-4 0v-13a1 1 0 0 0-1-1h-10a1 1 0 0 0-1 1v12a3 3 0 0 0 3 3h11"></path>
+						<path d="M8 8h4"></path>
+						<path d="M8 12h4"></path>
+						<path d="M8 16h4"></path>
+					</svg>
 				</div>
-			@endif
-
-			<div class="card">
-				<div class="card-header">
-					<ul class="nav nav-tabs card-header-tabs" data-bs-toggle="tabs">
-						<li class="nav-item">
-							<a href="{{ action('OrganizationUnitsController@agency', $organizationunit->id) }}"
-								class="nav-link @if (request()->is('agency/' . $organizationunit->id) && !request()->get('type')) active @endif">
-								<i class="ti ti-file-text me-2"></i>Tender & Sebut Harga
-							</a>
-						</li>
-						<li class="nav-item">
-							<a href="{{ action('OrganizationUnitsController@agencyPrices', $organizationunit->id) }}"
-								class="nav-link @if (request()->is('agency/' . $organizationunit->id . '/prices')) active @endif">
-								<i class="ti ti-chart-line me-2"></i>Carta Tender
-							</a>
-						</li>
-						<li class="nav-item">
-							<a href="{{ action('OrganizationUnitsController@agencyResults', $organizationunit->id) }}"
-								class="nav-link @if (request()->is('agency/' . $organizationunit->id . '/results')) active @endif">
-								<i class="ti ti-trophy me-2"></i>Penender Berjaya
-							</a>
-						</li>
-						<li class="nav-item ms-auto">
-							<a href="{{ action('OrganizationUnitsController@agencyNews', $organizationunit->id) }}"
-								class="nav-link @if (request()->is('agency/' . $organizationunit->id . '/news')) active @endif">
-								<i class="ti ti-news me-2"></i>Berita
-							</a>
-						</li>
-					</ul>
-				</div>
-				<div class="card-body">
-					<div class="table-responsive">
-						<table class="DT-news table table-vcenter table-mobile-md" data-path="/agency/{{ $organizationunit->id }}/news">
-							<thead>
-								<tr>
-									<th class="w-15">
-										<i class="ti ti-calendar me-1"></i>Tarikh
-									</th>
-									<th>
-										<i class="ti ti-news me-1"></i>Berita
-									</th>
-									<th class="w-10">
-										<i class="ti ti-settings me-1"></i>Tindakan
-									</th>
-								</tr>
-							</thead>
-							<tbody>
-							</tbody>
-						</table>
-					</div>
-				</div>
-			</div>
+				Berita
+			</h3>
 		</div>
 
-		<div class="col-lg-3">
-			<div class="row">
-				<div class="col-12">
-					@include('layouts._register')
-				</div>
-				<div class="col-12">
-					@include('layouts._news')
-				</div>
+		<div class="card-body p-2">
+			<div class="table-responsive">
+				<table class="DT-news table table-modern w-100 mb-0" data-path="/agency/{{ $organizationunit->id }}/news">
+					<thead>
+						<tr>
+							<th width="130px">Tarikh</th>
+							<th>Berita</th>
+							<th width="130px" class="text-center">Tindakan</th>
+						</tr>
+					</thead>
+					<tbody></tbody>
+				</table>
 			</div>
 		</div>
 	</div>
 @endsection
 
 @section('scripts')
-	<script src="{{ asset('js/datatables.js') }}"></script>
 	<script type="text/javascript">
 		$('.DT-news').each(function() {
 			var target = $(this);
@@ -106,7 +70,8 @@
 				ajax: path,
 				columns: [{
 						data: 'created_at',
-						name: 'created_at'
+						name: 'created_at',
+						className: 'text-nowrap'
 					},
 					{
 						data: 'title',
@@ -114,11 +79,13 @@
 					},
 					{
 						data: 'actions',
-						name: 'actions'
+						name: 'actions',
+						className: 'text-center'
 					}
 				],
 				serverSide: true,
 				stateSave: true,
+				pageLength: 25,
 				language: {
 					sEmptyTable: "Tiada data",
 					sInfo: "Paparan dari _START_ hingga _END_ dari _TOTAL_ rekod",

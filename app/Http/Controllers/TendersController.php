@@ -213,7 +213,7 @@ class TendersController extends Controller
 				->make();
 		}
 
-		return view('tenders.index');
+		return view('tenders.index', ['pendingExceptions' => ExceptionTender::pendingTenders()]);
 	}
 
 	/**
@@ -2971,7 +2971,7 @@ class TendersController extends Controller
 		if ($request->reason != '') {
 			$rejection_reason = $request->reason;
 		}
-		$exception = ExceptionTender::findOrFail($exception_id);
+		$exception = ExceptionTender::where('tender_id', $id)->findOrFail($exception_id);
 		$exception->status = 2;
 		$exception->rejection_reason = $rejection_reason;
 		$exception->rejection_template_id = $template;
