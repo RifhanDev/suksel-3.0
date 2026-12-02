@@ -765,6 +765,7 @@ Route::middleware(['auth'])->group(function () {
 	// Tender::canUpdate() sendiri sebelum memapar atau menyimpan.
 	Route::get('tenders/{id}/edit', [TendersController::class, 'edit'])->name('tenders.edit');
 	Route::put('tenders/{id}', [TendersController::class, 'update'])->name('tenders.update');
+	Route::delete('tenders/{id}', [TendersController::class, 'destroy'])->name('tenders.destroy');
 
 	Route::get('tenders/{id}/publish', [TendersController::class, 'publish'])->name('tenders.publish');
 	Route::get('tenders/{id}/cancel', [TendersController::class, 'cancel'])->name('tenders.cancel');

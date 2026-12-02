@@ -138,6 +138,27 @@
 							@endif
 						@endif
 
+						@if ($tender->canDelete())
+							<li>
+								<hr class="dropdown-divider my-1">
+							</li>
+							<li>
+								<form action="{{ route('tenders.destroy', $tender->id) }}" method="POST" class="m-0"
+									onsubmit="return confirm('Padam tender ini secara kekal? Tindakan ini tidak boleh diundur. Hanya dibenarkan sebelum tender disiarkan ke Iklan.')">
+									@csrf
+									@method('DELETE')
+									<button type="submit" class="dropdown-item text-danger">
+										<svg xmlns="http://www.w3.org/2000/svg" class="me-2" width="15" height="15" viewBox="0 0 24 24">
+											<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"
+												stroke-width="2"
+												d="M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12M9 7V4a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3" />
+										</svg>
+										Padam Tender
+									</button>
+								</form>
+							</li>
+						@endif
+
 						@if ($tender->canShowPrices())
 							@if ($tender->canUpdate() && $tender->approver_id > 0 && empty($tender->publish_prices))
 								<li>

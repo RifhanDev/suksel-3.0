@@ -363,13 +363,28 @@ class Tender extends Model
 		}
 	}
 
+	/**
+	 * Mirror App\Tender::canDelete — Admin only, unpublished, no paid participants.
+	 */
 	public function canDelete()
 	{
-		if (auth()->check() && auth()->user()->hasRole('Admin')) {
-			return true;
-		} else {
+		if (! auth()->check() || ! auth()->user()->hasRole('Admin')) {
 			return false;
 		}
+
+		if (method_exists($this, 'publishedByKetuaJabatan') && $this->publishedByKetuaJabatan()) {
+			return false;
+		}
+
+		if (! empty($this->approver_id)) {
+			return false;
+		}
+
+		if ($this->participants()->where('participate', 1)->exists()) {
+			return false;
+		}
+
+		return true;
 	}
 
 	public function canCancel()
