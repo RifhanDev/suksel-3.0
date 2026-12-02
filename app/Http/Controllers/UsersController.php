@@ -13,6 +13,7 @@ use App\UserHistory;
 use App\Mail\ConfirmRegistration;
 use App\Mail\UserAccountInvite;
 use App\Mail\UserApplicationApproved;
+use App\Support\AuthSessionMarker;
 use App\Support\UserRegistrationNotifier;
 use Carbon\Carbon;
 use Crypt;
@@ -546,6 +547,7 @@ class UsersController extends Controller
 		}
 
 		auth()->login($user);
+		AuthSessionMarker::mark();
 
 		if ($user->hasRole('Vendor') && $user->vendor) {
 			// $redirect = redirect('dashboard');

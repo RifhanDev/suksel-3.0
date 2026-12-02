@@ -2797,6 +2797,7 @@
 	<script src='{{ asset('packages/botman/build/js/widget.js') }}'></script>
 
 	@include('partials.global_pdf_viewer')
+	@include('partials.session-idle')
 	@yield('scripts')
 </body>
 
