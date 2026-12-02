@@ -5,8 +5,8 @@ namespace App\Support;
 use App\User;
 
 /**
- * LAPORAN access for Admin and Agency Admin.
- * Agency Admin may open the listed reports (menu + routes).
+ * LAPORAN access for Admin and Agency Admin only.
+ * Other agency roles (Urusetia, User, etc.) must not see the menu or open reports.
  */
 final class ReportAccess
 {
@@ -38,9 +38,7 @@ final class ReportAccess
             return false;
         }
 
-        return $user->can('Report:view')
-            || $user->hasRole('Admin')
-            || $user->hasRole('Agency Admin');
+        return $user->hasRole('Admin') || $user->hasRole('Agency Admin');
     }
 
     public static function allows(?User $user, string ...$permissions): bool
@@ -53,14 +51,16 @@ final class ReportAccess
             return true;
         }
 
+        // Agency Urusetia / Agency User etc. must not access reports even if they
+        // still have leftover Report:* permissions on their role.
+        if (! $user->hasRole('Agency Admin')) {
+            return false;
+        }
+
         foreach ($permissions as $permission) {
             if ($user->can($permission)) {
                 return true;
             }
-        }
-
-        if (! $user->hasRole('Agency Admin')) {
-            return false;
         }
 
         foreach ($permissions as $permission) {
