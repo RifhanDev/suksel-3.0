@@ -559,13 +559,26 @@ class Tender extends Model
 		}
 	}
 
+	/**
+	 * Admin-only hard delete, and only before the tender is posted to public Iklan
+	 * (Siar). Once approver_id / ketua-jabatan publish is set, deletion is blocked.
+	 * Also blocked when vendors have already purchased / unlocked the dokumen.
+	 */
 	public function canDelete()
 	{
-		if (auth()->check() && auth()->user()->hasRole('Admin')) {
-			return true;
-		} else {
+		if (! auth()->check() || ! auth()->user()->hasRole('Admin')) {
 			return false;
 		}
+
+		if ($this->publishedByKetuaJabatan() || ! empty($this->approver_id)) {
+			return false;
+		}
+
+		if ($this->participants()->where('participate', 1)->exists()) {
+			return false;
+		}
+
+		return true;
 	}
 
 	public function canCancel()

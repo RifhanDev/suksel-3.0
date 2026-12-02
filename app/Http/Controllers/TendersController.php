@@ -32,6 +32,7 @@ use App\Services\StosBackendClient;
 use App\Support\TenderProcessStatus;
 use App\Http\Controllers\Concerns\RestrictsTenderByRole;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Schema;
 use Mail;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -1286,12 +1287,27 @@ class TendersController extends Controller
 					->with('error', 'Kemaskini tender gagal. Sila cuba sebentar lagi.');
 			}
 
-			Tender::query()->where('id', $tender->id)->update([
+			$localPatch = [
 				'kaedah_dokumen_id' => $kaedahDokumen->id,
 				'submission_location_address' => $this->lokasiPenghantaranForKaedah($payload, $kaedahDokumen),
-			]);
+			];
 
-			Log::info('Tender updated via backend API', ['tender_id' => $tender->id]);
+			// Create sets status_process_id from kaedah (online/manual → penyediaan
+			// iklan; online_penilaian → cipta tender / jawatankuasa). Edit used to
+			// change only kaedah_dokumen_id, so the tender stayed on the old flow
+			// (e.g. stuck at status 1 with committee hidden after switching to online).
+			$flowRealign = $this->statusProcessPatchForKaedahChange($tender, $kaedahDokumen);
+			if ($flowRealign !== null) {
+				$localPatch['status_process_id'] = $flowRealign;
+			}
+
+			Tender::query()->where('id', $tender->id)->update($localPatch);
+
+			Log::info('Tender updated via backend API', [
+				'tender_id' => $tender->id,
+				'kaedah_dokumen_id' => $kaedahDokumen->id,
+				'status_process_id' => $localPatch['status_process_id'] ?? $tender->status_process_id,
+			]);
 		} catch (\Throwable $e) {
 			Log::error('Tender update threw', [
 				'tender_id' => $tender->id,
@@ -1306,7 +1322,52 @@ class TendersController extends Controller
 			return $tender->fresh();
 		}
 
+		$fresh = $tender->fresh(['kaedahDokumen']);
+		if (
+			$fresh
+			&& (int) ($fresh->status_process_id ?? 0) === TenderProcessStatus::penyediaanIklanListStatus()
+			&& $fresh->usesIklanDokumen()
+		) {
+			return redirect()
+				->route('penyediaanIklan.show', $fresh->id)
+				->with('success', $this->updated_message);
+		}
+
 		return redirect('tenders/' . $id)->with('success', $this->updated_message);
+	}
+
+	/**
+	 * When Kaedah Bayaran / Perolehan Dokumen changes before the tender is
+	 * published, realign status_process_id to the same starting point create uses.
+	 * Returns null when no status change should be applied.
+	 */
+	private function statusProcessPatchForKaedahChange(Tender $tender, RefKaedahDokumen $kaedahDokumen): ?int
+	{
+		$previousKaedahId = (int) ($tender->kaedah_dokumen_id ?? 0);
+		$nextKaedahId = (int) $kaedahDokumen->id;
+
+		if ($previousKaedahId === $nextKaedahId) {
+			return null;
+		}
+
+		// Do not rewind a published / mid-iklan tender.
+		if (! empty($tender->approver_id)) {
+			return null;
+		}
+
+		$currentStatus = (int) ($tender->status_process_id ?? 0);
+		if ($currentStatus >= TenderProcessStatus::PENYEDIAAN_IKLAN) {
+			return null;
+		}
+
+		// Only while still at/before the penyediaan-iklan entry status (4).
+		if ($currentStatus > TenderProcessStatus::SPESIFIKASI_KEWANGAN) {
+			return null;
+		}
+
+		$targetStatus = TenderProcessStatus::statusAfterCiptaTender($kaedahDokumen);
+
+		return $currentStatus === $targetStatus ? null : $targetStatus;
 	}
 
 	/**
@@ -1468,22 +1529,83 @@ class TendersController extends Controller
 	}
 
 	/**
-	 * Remove the specified tender from storage.
+	 * Hard-delete an unpublished tender (Admin only).
+	 * Child rows without FK cascade are cleaned explicitly; cascade FKs cover the rest.
 	 *
 	 * @param  int  $id
 	 * @return Response
 	 */
 	public function destroy(Request $request, $id)
 	{
-		$tender = Tender::findOrFail($id);
-		if (!$tender->canDelete()) {
+		$tender = Tender::with(['files', 'siteVisits'])->findOrFail($id);
+
+		if (! $tender->canDelete()) {
 			return $this->_access_denied();
 		}
-		$tender->delete();
+
+		$snapshot = [
+			'id' => $tender->id,
+			'ref_number' => $tender->ref_number,
+			'name' => $tender->name,
+			'kaedah_dokumen_id' => $tender->kaedah_dokumen_id,
+			'status_process_id' => $tender->status_process_id,
+			'deleted_by' => auth()->id(),
+		];
+
+		try {
+			DB::transaction(function () use ($tender) {
+				// Audit row before wipe (tender_histories has no FK cascade).
+				TenderHistory::log($tender->id, 'delete');
+
+				// Non-FK / incomplete-FK children
+				$tender->invites()->delete();
+				$tender->eligibles()->delete();
+				$tender->exceptions()->delete();
+				$tender->histories()->delete();
+
+				DB::table('tender_creation_idempotencies')
+					->where('tender_id', $tender->id)
+					->delete();
+
+				if (Schema::hasTable('complaints') && Schema::hasColumn('complaints', 'tender_id')) {
+					DB::table('complaints')->where('tender_id', $tender->id)->update(['tender_id' => null]);
+				}
+
+				// Uploads (polymorphic — no FK). Drop DB rows; best-effort disk/NAS cleanup.
+				foreach ($tender->files as $file) {
+					$relative = \App\Support\AttachmentStorage::relativeForUpload(
+						(string) ($file->path ?? ''),
+						(string) ($file->name ?? '')
+					);
+					if ($relative !== '') {
+						\App\Support\AttachmentStorage::delete($relative);
+					}
+					$file->delete();
+				}
+
+				// Site visits: visitors may cascade via visit_id; delete visits explicitly if needed.
+				foreach ($tender->siteVisits as $visit) {
+					if (method_exists($visit, 'visitors')) {
+						$visit->visitors()->delete();
+					}
+					$visit->delete();
+				}
+
+				// Remaining children with ON DELETE CASCADE go with the tender row.
+				$tender->delete();
+			});
+		} catch (\Throwable $e) {
+			Log::error('Tender delete failed', $snapshot + ['error' => $e->getMessage()]);
+
+			return redirect()->back()->with('error', 'Padam tender gagal. Sila cuba lagi.');
+		}
+
+		Log::info('Tender hard-deleted (unpublished)', $snapshot);
+
 		if ($request->ajax()) {
 			return response()->json($this->deleted_message);
 		}
-		TenderHistory::log($id, 'delete');
+
 		return redirect('tenders')->with('success', $this->deleted_message);
 	}
 
