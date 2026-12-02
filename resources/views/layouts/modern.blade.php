@@ -1587,8 +1587,8 @@
 							</div>
 						@endif
 
-						@if (Auth::user()->can('Report:view'))
-							<!-- Laporan -->
+						@if (\App\Support\ReportAccess::canOpenMenu(Auth::user()))
+							<!-- Laporan — Admin + Agency Admin only -->
 							<div class="nav-item">
 								<a class="nav-link dropdown-toggle" href="#navbar-laporan" data-bs-toggle="dropdown" role="button"
 									aria-expanded="false">
