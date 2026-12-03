@@ -137,6 +137,17 @@ class PenyediaanIklanController extends Controller
         ));
     }
 
+    /**
+     * Browser address-bar / refresh hits on POST-only write URLs.
+     * Without this, Laravel returns the Symfony "405 Method Not Allowed" Oops page.
+     */
+    public function redirectFromWriteUrl(Tender $tender)
+    {
+        return redirect()
+            ->route('penyediaanIklan.show', $tender)
+            ->with('info', 'Sila gunakan butang Simpan / Terbitkan pada borang untuk menyimpan maklumat iklan.');
+    }
+
     public function simpan(Request $request, Tender $tender)
     {
         return $this->persist($request, $tender, false);
