@@ -1,0 +1,78 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    private const INDEXES = [
+        'refunds_report_transaction_id_idx' => [
+            'table' => 'refunds',
+            'columns' => '`transaction_id`',
+        ],
+        'refunds_report_created_at_idx' => [
+            'table' => 'refunds',
+            'columns' => '`created_at`',
+        ],
+        'refunds_report_status_created_idx' => [
+            'table' => 'refunds',
+            'columns' => '`status`, `created_at`',
+        ],
+    ];
+
+    public function up(): void
+    {
+        DB::statement('SET SESSION lock_wait_timeout = 300');
+
+        foreach (self::INDEXES as $name => $meta) {
+            if (! Schema::hasTable($meta['table']) || $this->indexExists($meta['table'], $name)) {
+                continue;
+            }
+
+            $sql = sprintf(
+                'ALTER TABLE `%s` ADD INDEX `%s` (%s)',
+                $meta['table'],
+                $name,
+                $meta['columns']
+            );
+
+            try {
+                DB::statement($sql . ', ALGORITHM=INPLACE, LOCK=NONE');
+            } catch (\Throwable $exception) {
+                if ($this->isLockTimeout($exception)) {
+                    throw $exception;
+                }
+
+                DB::statement($sql);
+            }
+        }
+    }
+
+    public function down(): void
+    {
+        foreach (self::INDEXES as $name => $meta) {
+            if (! Schema::hasTable($meta['table']) || ! $this->indexExists($meta['table'], $name)) {
+                continue;
+            }
+
+            DB::statement(sprintf('ALTER TABLE `%s` DROP INDEX `%s`', $meta['table'], $name));
+        }
+    }
+
+    private function indexExists(string $table, string $name): bool
+    {
+        return DB::table('information_schema.STATISTICS')
+            ->where('TABLE_SCHEMA', DB::raw('DATABASE()'))
+            ->where('TABLE_NAME', $table)
+            ->where('INDEX_NAME', $name)
+            ->exists();
+    }
+
+    private function isLockTimeout(\Throwable $exception): bool
+    {
+        $message = strtolower($exception->getMessage());
+
+        return str_contains($message, 'lock wait timeout') || str_contains($message, '1205');
+    }
+};

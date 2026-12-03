@@ -43,8 +43,14 @@ final class RefundReportQuery
             return $query;
         }
 
+        $matchingTransactionIds = self::query($filters, false)
+            ->whereNotNull('r.transaction_id')
+            ->select('r.transaction_id')
+            ->distinct();
+
         $tenderReferences = DB::table('tender_vendors as tv')
             ->join('tenders as t', 't.id', '=', 'tv.tender_id')
+            ->whereIn('tv.transaction_id', $matchingTransactionIds)
             ->select('tv.transaction_id')
             ->selectRaw("GROUP_CONCAT(DISTINCT NULLIF(CONCAT_WS(' / ', NULLIF(t.ref_number, ''), NULLIF(t.no_tender, '')), '') SEPARATOR '; ') AS official_tender_references")
             ->selectRaw("GROUP_CONCAT(DISTINCT NULLIF(tv.ref_number, '') SEPARATOR '; ') AS purchase_references")
