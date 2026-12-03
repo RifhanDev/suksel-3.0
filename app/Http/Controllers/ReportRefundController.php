@@ -5,7 +5,7 @@ namespace App\Http\Controllers;
 use App\Exports\RefundReport;
 use App\Services\RefundReportQuery;
 use App\Traits\Helper;
-use Barryvdh\Snappy\Facades\SnappyPdf as Pdf;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
