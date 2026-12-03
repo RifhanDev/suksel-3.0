@@ -140,7 +140,8 @@
             <form id="formPenyediaanIklan"
                 action="{{ route('penyediaanIklan.simpan', $tender) }}"
                 method="POST"
-                enctype="multipart/form-data">
+                enctype="multipart/form-data"
+                data-allow-native-submit="0">
             @csrf
             <div class="tab-content" id="pageTabContent">
 
@@ -243,11 +244,35 @@
         });
     </script>
 @endif
+@if (session('info'))
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            Swal.fire({
+                icon: 'info',
+                title: 'Makluman',
+                text: @json(session('info')),
+                confirmButtonText: 'Faham',
+                confirmButtonColor: '#1e293b'
+            });
+        });
+    </script>
+@endif
 @if ($tender->showDokumenSenaraiTab())
     @include('tenders.forms._online_form_modal')
 @endif
 <script>
 $(document).ready(function () {
+
+    // Block accidental native submits (Enter in inputs). Draft save is AJAX POST;
+    // only Terbitkan sets data-allow-native-submit=1.
+    $('#formPenyediaanIklan').on('submit', function (e) {
+        if (this.getAttribute('data-allow-native-submit') === '1') {
+            return true;
+        }
+        e.preventDefault();
+        e.stopPropagation();
+        return false;
+    });
 
     /* ── Tab IDs in order ── */
     var tabs = [
@@ -336,6 +361,7 @@ $(document).ready(function () {
                         .val(JSON.stringify(taklimatRows)).appendTo('#formPenyediaanIklan');
                 }
                 $('#mejaTerkawalRows').find(':input').prop('disabled', false);
+                form.setAttribute('data-allow-native-submit', '1');
                 form.submit();
             }
         } else {

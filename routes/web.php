@@ -294,6 +294,9 @@ Route::get('chat-widget/{chat_id}', [BotManController::class, 'chatWidget'])
 Route::view('/semak-tender', 'newModule.semak_tender')->name('semakPenciptaanTender');
 Route::get('/penyediaan-iklan', [\App\Http\Controllers\PenyediaanIklanController::class, 'index'])->name('penyediaanIklan.index');
 Route::get('/penyediaan-iklan/{tender}', [\App\Http\Controllers\PenyediaanIklanController::class, 'show'])->name('penyediaanIklan.show');
+// GET on /simpan|/hantar is a common address-bar / refresh hit — redirect instead of Symfony 405 Oops page.
+Route::get('/penyediaan-iklan/{tender}/simpan', [\App\Http\Controllers\PenyediaanIklanController::class, 'redirectFromWriteUrl'])->name('penyediaanIklan.simpan.get');
+Route::get('/penyediaan-iklan/{tender}/hantar', [\App\Http\Controllers\PenyediaanIklanController::class, 'redirectFromWriteUrl'])->name('penyediaanIklan.hantar.get');
 Route::post('/penyediaan-iklan/{tender}/simpan', [\App\Http\Controllers\PenyediaanIklanController::class, 'simpan'])->name('penyediaanIklan.simpan');
 Route::post('/penyediaan-iklan/{tender}/hantar', [\App\Http\Controllers\PenyediaanIklanController::class, 'hantar'])->name('penyediaanIklan.hantar');
 

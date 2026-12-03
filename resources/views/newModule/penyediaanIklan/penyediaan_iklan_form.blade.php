@@ -1044,6 +1044,7 @@
 				}
 				var form = preparePenyediaanIklanForm();
 				if (!form) return;
+				// Always POST via AJAX — never navigate the browser to /simpan (GET → 405).
 
 				var $btn = $(document.activeElement);
 				$btn.prop('disabled', true);
