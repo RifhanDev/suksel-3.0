@@ -44,7 +44,9 @@ class FormValidator {
             if (element.type === 'checkbox') {
                 return element.checked;
             }
-            return value !== null && value !== undefined && value.trim() !== '';
+            // input.value is usually a string; harden against null/number edge cases
+            // so a thrown TypeError doesn't silently abort form submit.
+            return String(value ?? '').trim() !== '';
         }, 'Field ini wajib diisi');
 
         // Email validator
@@ -213,10 +215,15 @@ class FormValidator {
      * Attach event listeners
      */
     attachEventListeners() {
+        // Avoid native HTML5 "invalid form control is not focusable" on hidden tabs,
+        // which makes Kemaskini appear to do nothing. We validate ourselves instead.
+        this.form.setAttribute('novalidate', 'novalidate');
+
         // Form submit
         this.form.addEventListener('submit', (e) => {
             if (!this.validateAll()) {
                 e.preventDefault();
+                e.stopPropagation();
                 this.focusFirstError();
             }
         });
@@ -241,11 +248,29 @@ class FormValidator {
     }
 
     /**
+     * Disabled controls are not submitted — skip them.
+     */
+    shouldValidateInput(input) {
+        if (!input || input.disabled) {
+            return false;
+        }
+        // Native disabled or fieldset[disabled]
+        if (typeof input.matches === 'function' && input.matches(':disabled')) {
+            return false;
+        }
+        return true;
+    }
+
+    /**
      * Validate a single input
      */
     validateInput(input) {
         const rules = this.rules.get(input);
         if (!rules) return true;
+        if (!this.shouldValidateInput(input)) {
+            this.clearError(input);
+            return true;
+        }
 
         const value = input.value;
         let isValid = true;
@@ -281,6 +306,10 @@ class FormValidator {
         let isValid = true;
 
         this.rules.forEach((rules, input) => {
+            if (!this.shouldValidateInput(input)) {
+                this.clearError(input);
+                return;
+            }
             this.touched.add(input);
             if (!this.validateInput(input)) {
                 isValid = false;
@@ -351,14 +380,58 @@ class FormValidator {
     }
 
     /**
-     * Focus first error
+     * Focus first error — switch to its tab first so Kemaskini failures are visible
+     * (errors on hidden tabs previously looked like a dead button).
      */
     focusFirstError() {
         const firstError = Array.from(this.errors.keys())[0];
-        if (firstError) {
-            firstError.focus();
-            firstError.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (!firstError) {
+            return;
         }
+
+        const pane = firstError.closest('.tab-pane');
+        if (pane && pane.id) {
+            const tabLink = document.querySelector(
+                `.modern-nav-tabs a[href="#${pane.id}"], .modern-nav-tabs a[data-bs-target="#${pane.id}"]`
+            );
+            if (tabLink && !tabLink.classList.contains('active')) {
+                if (window.VendorTabManager && typeof window.VendorTabManager.enableTabByIndex === 'function') {
+                    const tabs = document.querySelectorAll('.modern-nav-tabs .nav-item');
+                    const tabItem = tabLink.closest('.nav-item');
+                    const index = Array.prototype.indexOf.call(tabs, tabItem);
+                    if (index >= 0) {
+                        window.VendorTabManager.enableTabByIndex(index);
+                    }
+                }
+                tabLink.click();
+            }
+        }
+
+        const message = this.errors.get(firstError) || 'Sila lengkapkan medan yang wajib diisi.';
+        const labelEl = firstError.id
+            ? document.querySelector(`label[for="${firstError.id}"]`)
+            : null;
+        const label = labelEl ? labelEl.textContent.replace(/\s*\*?\s*$/, '').trim() : (firstError.name || '');
+        const alertText = label
+            ? `Sila semak medan wajib sebelum mengemaskini.\n\n${label}: ${message}`
+            : `Sila semak medan wajib sebelum mengemaskini.\n\n${message}`;
+
+        if (window.VendorForm && typeof window.VendorForm.alert === 'function') {
+            window.VendorForm.alert(alertText);
+        } else {
+            window.alert(alertText);
+        }
+
+        setTimeout(() => {
+            try {
+                firstError.focus({ preventScroll: false });
+            } catch (e) {
+                try { firstError.focus(); } catch (e2) { /* ignore */ }
+            }
+            if (typeof firstError.scrollIntoView === 'function') {
+                firstError.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        }, 200);
     }
 
     /**

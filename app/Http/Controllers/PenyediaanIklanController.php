@@ -15,6 +15,7 @@ use App\Support\TenderListingFilters;
 use App\Support\TenderReviewPresenter;
 use App\Tender;
 use App\User;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Log;
@@ -160,22 +161,22 @@ class PenyediaanIklanController extends Controller
 
     protected function persist(Request $request, Tender $tender, bool $submit)
     {
-        if (! PenyediaanIklanAccess::isEditable($tender)) {
-            return $this->respondError($request, 'Tender telah disiarkan atau tidak lagi boleh dikemaskini dalam Penyediaan Iklan.', 422);
-        }
-
-        if (! PenyediaanIklanAccess::canManage(auth()->user(), $tender)) {
-            return $this->_access_denied();
-        }
-
-        $emailCheck = Validator::make($request->all(), ['pegawai2_emel' => 'nullable|email:filter']);
-        if (! $request->filled('pegawai2_user_id') && $emailCheck->fails()) {
-            return $this->respondError($request, 'E-mel Pegawai Bertanggungjawab 2 tidak sah.', 422);
-        }
-
-        $payload = $this->buildPayload($request, $tender->id);
-
         try {
+            if (! PenyediaanIklanAccess::isEditable($tender)) {
+                return $this->respondError($request, 'Tender telah disiarkan atau tidak lagi boleh dikemaskini dalam Penyediaan Iklan.', 422);
+            }
+
+            if (! PenyediaanIklanAccess::canManage(auth()->user(), $tender)) {
+                return $this->_access_denied();
+            }
+
+            $emailCheck = Validator::make($request->all(), ['pegawai2_emel' => 'nullable|email:filter']);
+            if (! $request->filled('pegawai2_user_id') && $emailCheck->fails()) {
+                return $this->respondError($request, 'E-mel Pegawai Bertanggungjawab 2 tidak sah.', 422);
+            }
+
+            // Build payload once inside try so upload/NAS failures return a clear message
+            // instead of Laravel's generic JSON {"message":"Server Error"}.
             [$record, $payload, $iklanDokumenRows] = DB::transaction(function () use ($request, $tender, $submit) {
                 $lockedTender = Tender::query()
                     ->whereKey($tender->id)
@@ -206,23 +207,34 @@ class PenyediaanIklanController extends Controller
                         : $this->stos->savePenyediaanIklan($tender->id, $payload);
 
                     if (! $response->successful()) {
-                        Log::warning('STOS penyediaan-iklan sync failed (saved locally)', [
-                            'tender_id' => $tender->id,
-                            'status' => $response->status(),
-                            'message' => $response->json('message'),
-                        ]);
+                        try {
+                            Log::warning('STOS penyediaan-iklan sync failed (saved locally)', [
+                                'tender_id' => $tender->id,
+                                'status' => $response->status(),
+                                'message' => $response->json('message'),
+                            ]);
+                        } catch (\Throwable) {
+                            // Never let logging failure mask a successful local save.
+                        }
                     }
                 } catch (\Throwable $e) {
-                    Log::warning('STOS penyediaan-iklan sync failed (saved locally)', [
-                        'tender_id' => $tender->id,
-                        'error' => $e->getMessage(),
-                    ]);
+                    try {
+                        Log::warning('STOS penyediaan-iklan sync failed (saved locally)', [
+                            'tender_id' => $tender->id,
+                            'error' => $e->getMessage(),
+                        ]);
+                    } catch (\Throwable) {
+                        // ignore
+                    }
                 }
             }
 
             $message = $submit
                 ? 'Penyediaan iklan berjaya dihantar.'
                 : 'Penyediaan iklan berjaya disimpan.';
+
+            $meta = is_array($record->meta) ? $record->meta : [];
+            $iklanMeta = is_array($meta['iklan'] ?? null) ? $meta['iklan'] : [];
 
             if ($request->expectsJson() || $request->ajax()) {
                 return response()->json([
@@ -236,8 +248,8 @@ class PenyediaanIklanController extends Controller
                     // existing_path/upload_id fields and clear used file inputs, so a
                     // subsequent Simpan/Next-step save doesn't silently re-upload the same
                     // file and orphan (delete) the document it just created.
-                    'dokumen_sokongan' => $record->meta['iklan']['dokumen_sokongan'] ?? [],
-                    'taklimat' => $record->meta['iklan']['taklimat'] ?? [],
+                    'dokumen_sokongan' => $iklanMeta['dokumen_sokongan'] ?? [],
+                    'taklimat' => $iklanMeta['taklimat'] ?? [],
                     'iklan_dokumen' => $iklanDokumenRows,
                 ]);
             }
@@ -254,12 +266,22 @@ class PenyediaanIklanController extends Controller
 
             return $this->respondError($request, $message, 422);
         } catch (\Throwable $e) {
-            Log::error('Penyediaan iklan persist failed', [
-                'tender_id' => $tender->id,
-                'error' => $e->getMessage(),
-            ]);
+            try {
+                Log::error('Penyediaan iklan persist failed', [
+                    'tender_id' => $tender->id,
+                    'error' => $e->getMessage(),
+                    'file' => $e->getFile(),
+                    'line' => $e->getLine(),
+                ]);
+            } catch (\Throwable) {
+                // ignore unwritable log
+            }
 
-            return $this->respondError($request, 'Ralat sistem: ' . $e->getMessage(), 500);
+            return $this->respondError(
+                $request,
+                'Ralat sistem: ' . ($e->getMessage() !== '' ? $e->getMessage() : class_basename($e)),
+                500
+            );
         }
     }
 
@@ -296,9 +318,11 @@ class PenyediaanIklanController extends Controller
             '_sync_dokumen_meja' => $request->has('dokumen_meja'),
             'iklan' => [
                 'tarikh_iklan' => $request->input('tarikh_iklan'),
-                'masa_iklan' => $request->input('masa_iklan'),
+                'masa_iklan' => $this->normalizeTimeInput($request->input('masa_iklan')),
                 'tarikh_tutup' => $request->input('tarikh_tutup'),
-                'masa_tutup' => $request->input('masa_tutup') ?: '12:00',
+                // Always store 24h H:i — STOS used to concat raw "12:00 PM" into
+                // submission_datetime and MySQL 500'd the sync after a local save.
+                'masa_tutup' => $this->normalizeTimeInput($request->input('masa_tutup')) ?: '12:00',
                 'tarikh_jual' => $request->input('tarikh_jual'),
                 'tempoh_iklan' => $request->input('tempoh_iklan'),
                 'tempoh_sah_laku' => $request->input('tempoh_sah_laku'),
@@ -323,6 +347,30 @@ class PenyediaanIklanController extends Controller
             ],
             'pegawai' => $this->buildPegawaiPayload($request, $tenderId),
         ];
+    }
+
+    /**
+     * Normalize time fields to 24h H:i for storage and STOS sync.
+     * Accepts "12:00", "12:00:00", and display forms like "12:00 PM".
+     */
+    protected function normalizeTimeInput(mixed $value): ?string
+    {
+        $value = trim((string) $value);
+        if ($value === '') {
+            return null;
+        }
+
+        if (preg_match('/^\d{1,2}:\d{2}(:\d{2})?$/', $value)) {
+            [$hour, $minute] = array_map('intval', explode(':', $value));
+
+            return sprintf('%02d:%02d', $hour, $minute);
+        }
+
+        try {
+            return Carbon::parse($value)->format('H:i');
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     protected function buildPegawaiPayload(Request $request, int $tenderId): array

@@ -1206,7 +1206,7 @@
     <script src="{{ asset('js/ajax-loader.js') }}"></script>
     <script src="{{ asset('js/item-controller.js') }}"></script>
     <script src="{{ asset('js/two-way-binding.js') }}"></script>
-    <script src="{{ asset('js/form-validator.js') }}"></script>
+    <script src="{{ asset('js/form-validator.js') }}?v={{ @filemtime(public_path('js/form-validator.js')) }}"></script>
     <script src="{{ asset('js/percentage-calculator.js') }}"></script>
     <script src="{{ asset('js/vendor-form-init.js') }}?v={{ @filemtime(public_path('js/vendor-form-init.js')) }}"></script>
     <script>

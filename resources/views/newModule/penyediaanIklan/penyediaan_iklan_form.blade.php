@@ -1081,9 +1081,12 @@
 						if (typeof done === 'function') done();
 					},
 					error: function(xhr) {
-						var message = (xhr.responseJSON && xhr.responseJSON.message) ?
-							xhr.responseJSON.message :
-							'Gagal menyimpan maklumat iklan.';
+						var message = 'Gagal menyimpan maklumat iklan.';
+						if (xhr.responseJSON && xhr.responseJSON.message) {
+							message = xhr.responseJSON.message;
+						} else if (xhr.status) {
+							message += ' (HTTP ' + xhr.status + ')';
+						}
 						alert(message);
 					},
 					complete: function() {

@@ -2590,7 +2590,7 @@ class Tender extends Model
 
 		static::saving(function ($model) {
 			$model->preSave();
-			if ($model->tenderer->is_gateway_locked) {
+			if ($model->tenderer?->is_gateway_locked) {
 				$model->only_advertise = $model->tenderer->is_gateway_locked;
 			}
 		});

@@ -249,10 +249,14 @@ class PenyediaanIklanService
             return;
         }
 
-        Tender::query()->where('id', $tender->id)->update([
-            'allow_exception' => ! empty($iklan['kebenaran_khas']) ? 1 : 0,
+        $value = ! empty($iklan['kebenaran_khas']) ? 1 : 0;
+
+        // Query builder / DB::table: avoid Eloquent saving events (Revisionable +
+        // tenderer->is_gateway_locked) which 500 when organization_unit_id is null.
+        DB::table('tenders')->where('id', $tender->id)->update([
+            'allow_exception' => $value,
         ]);
-        $tender->allow_exception = ! empty($iklan['kebenaran_khas']) ? 1 : 0;
+        $tender->allow_exception = $value;
     }
 
     /**
