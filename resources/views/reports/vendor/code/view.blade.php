@@ -60,6 +60,7 @@
 				<th>Bil.</th>
 				<th>No. Syarikat</th>
 				<th>Nama Syarikat</th>
+				<th>Kod Bidang (MOF &amp; CIDB)</th>
 				<th>Alamat</th>
 				<th>Nama Pegawai</th>
 				<th>Emel</th>
@@ -70,10 +71,37 @@
 		<tbody>
 			<?php $count = 1; ?>
 			@forelse($vendors as $vendor)
+				@php
+					$matchedVendorCodes = $vendor->vendorCodes;
+					$mofLabels = $matchedVendorCodes
+						->filter(fn ($vendorCode) => $vendorCode->code_type === 'mof' && in_array((int) $vendorCode->code_id, $selectedMofCodeIds, true))
+						->map(fn ($vendorCode) => $vendorCode->code?->label)
+						->filter()
+						->unique()
+						->values();
+					$cidbGradeLabels = $matchedVendorCodes
+						->filter(fn ($vendorCode) => $vendorCode->code_type === 'cidb-g' && in_array((int) $vendorCode->code_id, $selectedCidbGradeIds, true))
+						->map(fn ($vendorCode) => $vendorCode->code?->label)
+						->filter()
+						->unique()
+						->values();
+					$cidbLabels = $matchedVendorCodes
+						->filter(fn ($vendorCode) => $vendorCode->code_type === 'cidb' && in_array((int) $vendorCode->code_id, $selectedCidbCodeIds, true))
+						->map(fn ($vendorCode) => $vendorCode->code?->label)
+						->filter()
+						->unique()
+						->values();
+				@endphp
 				<tr>
 					<td>{{ $count }}</td>
 					<td>{{ $vendor->registration }}</td>
 					<td>{{ $vendor->name }}</td>
+					<td>
+						@if($mofLabels->isNotEmpty())<div><strong>MOF:</strong> {{ $mofLabels->join(', ') }}</div>@endif
+						@if($cidbGradeLabels->isNotEmpty())<div><strong>CIDB Gred:</strong> {{ $cidbGradeLabels->join(', ') }}</div>@endif
+						@if($cidbLabels->isNotEmpty())<div><strong>CIDB:</strong> {{ $cidbLabels->join(', ') }}</div>@endif
+						@if($mofLabels->isEmpty() && $cidbGradeLabels->isEmpty() && $cidbLabels->isEmpty())<span class="text-muted">—</span>@endif
+					</td>
 					<td>{{ $vendor->address }}</td>
 					<td>{{ $vendor->user ? $vendor->user->name : '<span class="glyphicon glyphicon-remove"></span>' }}</td>
 					<td>{{ $vendor->user ? $vendor->user->email : '<span class="glyphicon glyphicon-remove"></span>' }}</td>
@@ -83,7 +111,7 @@
 				<?php $count++; ?>
 			@empty
 				<tr>
-					<td colspan="7">Tiada maklumat syarikat.</td>
+					<td colspan="9">Tiada maklumat syarikat.</td>
 				</tr>
 			@endforelse
 		</tbody>

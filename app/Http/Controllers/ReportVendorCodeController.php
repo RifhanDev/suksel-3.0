@@ -34,7 +34,7 @@ class ReportVendorCodeController extends Controller
      	$mof_empty  = false;
      	if(count($mof_codes) == 1 && empty($mof_codes[0]['codes'])) $mof_empty = true;
 
-     	$cidb_codes = $request->input('cidb_codes');
+		$cidb_codes = $request->input('cidb_codes', []);
      	$cidb_empty = false;
      	if(count($cidb_codes) == 1 && empty($cidb_codes[0]['codes'])) $cidb_empty = true;
 
@@ -139,9 +139,17 @@ class ReportVendorCodeController extends Controller
          $district = null;
       }
 
-      $vendors = $vendors->get();
+      $selectedMofCodeIds = $this->selectedCodeIds($mof_codes);
+      $selectedCidbCodeIds = $this->selectedCodeIds($cidb_codes);
+      $selectedCidbGradeIds = $cidb_grades->pluck('id')->map(fn ($id) => (int) $id)->all();
+      $vendors = $vendors->with(['user', 'vendorCodes.code'])->get();
 
-     	return Excel::download(new VendorCodes($vendors), 'Senarai Syarikat Mengikut Kod Bidang.xlsx');
+		return Excel::download(new VendorCodes(
+            $vendors,
+            $selectedMofCodeIds,
+            $selectedCidbCodeIds,
+            $selectedCidbGradeIds
+        ), 'Senarai Syarikat Mengikut Kod Bidang.xlsx');
    }
 
    public function view(Request $request) {
@@ -154,7 +162,7 @@ class ReportVendorCodeController extends Controller
 		$mof_empty  = false;
 		if(count($mof_codes) == 1 && empty($mof_codes[0]['codes'])) $mof_empty = true;
 		
-		$cidb_codes = $request->input('cidb_codes');
+		$cidb_codes = $request->input('cidb_codes', []);
 		$cidb_empty = false;
 		if(count($cidb_codes) == 1 && empty($cidb_codes[0]['codes'])) $cidb_empty = true;
 		
@@ -275,9 +283,36 @@ class ReportVendorCodeController extends Controller
             $district = null;
      	}
 
-        $vendors = $vendors->get();
+        $selectedMofCodeIds = $this->selectedCodeIds($mof_codes);
+        $selectedCidbCodeIds = $this->selectedCodeIds($cidb_codes);
+        $selectedCidbGradeIds = $cidb_grades->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $vendors = $vendors->with(['user', 'vendorCodes.code'])->get();
 
-        return view('reports.vendor.code.view', compact('mof_empty', 'cidb_empty', 'grade_empty', 'mof_codes', 'cidb_codes', 'cidb_grades', 'vendors', 'district', 'district_id'));
+        return view('reports.vendor.code.view', compact(
+            'mof_empty',
+            'cidb_empty',
+            'grade_empty',
+            'mof_codes',
+            'cidb_codes',
+            'cidb_grades',
+            'selectedMofCodeIds',
+            'selectedCidbCodeIds',
+            'selectedCidbGradeIds',
+            'vendors',
+            'district',
+            'district_id'
+        ));
+   }
+
+   private function selectedCodeIds($groups): array
+   {
+      return collect(is_array($groups) ? $groups : [])
+         ->flatMap(fn ($group) => is_array($group['codes'] ?? null) ? $group['codes'] : [])
+         ->map(fn ($id) => (int) $id)
+         ->filter(fn ($id) => $id > 0)
+         ->unique()
+         ->values()
+         ->all();
    }
 
 }
