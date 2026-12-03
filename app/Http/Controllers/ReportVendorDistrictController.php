@@ -30,6 +30,11 @@ class ReportVendorDistrictController extends Controller
 
 
 		$district   = $request->input('district', []);
+		$perPageOptions = [10, 25, 50, 100];
+		$perPage = (int) $request->input('per_page', 100);
+		if (!in_array($perPage, $perPageOptions, true)) {
+			$perPage = 100;
+		}
 		$districtOpts = array_keys(array_merge(['all' => 'Semua'] + Vendor::$districts));
 		
 		$validator = Validator::make([
@@ -57,9 +62,9 @@ class ReportVendorDistrictController extends Controller
 			}
 		}
 		
-		$vendors = $vendors->paginate('100');
+		$vendors = $vendors->paginate($perPage);
 		
-		return view('reports.vendor.district.view', compact('vendors', 'district'));
+		return view('reports.vendor.district.view', compact('vendors', 'district', 'perPage', 'perPageOptions'));
 	}
 
    public function excel(Request $request) {

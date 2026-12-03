@@ -8,6 +8,17 @@
 	  	<a href="javascript:window.print()" class="pull-right print hidden-print"><i class="fa fa-print"></i> Cetak</a>
 	</h4>
 
+	<form action="{{ action('ReportVendorDistrictController@view') }}" method="GET" class="form-inline mb-3 hidden-print">
+		<input type="hidden" name="district" value="{{ $district }}">
+		<label for="per_page" class="mr-2">Papar</label>
+		<select name="per_page" id="per_page" class="form-control" onchange="this.form.submit()">
+			@foreach ($perPageOptions as $option)
+				<option value="{{ $option }}" {{ $perPage == $option ? 'selected' : '' }}>{{ $option }}</option>
+			@endforeach
+		</select>
+		<span class="ml-2">syarikat setiap halaman</span>
+	</form>
+
 	<table class="table table-bordered">
 		<thead class="bg-blue-selangor">
 			<tr>
@@ -49,6 +60,6 @@
 		</tbody>
 	</table>
 
-	<?php echo $vendors->appends(array('district' => $district))->links(); ?>
+	<?php echo $vendors->appends(array('district' => $district, 'per_page' => $perPage))->links(); ?>
 
 @endsection
