@@ -10,6 +10,7 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Maatwebsite\Excel\Facades\Excel;
 use Throwable;
 
@@ -150,8 +151,32 @@ class ReportRefundController extends Controller
         $this->authorizeAdmin();
 
         $filters = $this->validatedFilters($request);
+        $startedAt = microtime(true);
 
-        return Excel::download(new RefundReport($filters), 'Laporan-Pemulangan-Bayaran-SUK-Selangor.xlsx');
+        try {
+            $response = Excel::download(new RefundReport($filters), 'Laporan-Pemulangan-Bayaran-SUK-Selangor.xlsx');
+            $elapsedMs = (int) round((microtime(true) - $startedAt) * 1000);
+
+            if ($elapsedMs >= 2000) {
+                Log::warning('Laporan pemulangan bayaran Excel mengambil masa lama.', [
+                    'total_ms' => $elapsedMs,
+                ]);
+            }
+
+            return $response;
+        } catch (Throwable $exception) {
+            $reference = (string) Str::uuid();
+            Log::error('Eksport Excel laporan pemulangan bayaran gagal.', [
+                'reference' => $reference,
+                'elapsed_ms' => (int) round((microtime(true) - $startedAt) * 1000),
+                'exception_class' => get_class($exception),
+                'exception_code' => $exception->getCode(),
+                'exception_message' => mb_substr($exception->getMessage(), 0, 1500),
+            ]);
+
+            return redirect()->route('reports.refund.index', $filters)
+                ->with('report_refund_error', 'Eksport Excel gagal dijana. Rujukan: ' . $reference);
+        }
     }
 
     public function pdf(Request $request)
@@ -159,8 +184,35 @@ class ReportRefundController extends Controller
         $this->authorizeAdmin();
 
         $filters = $this->validatedFilters($request);
-        $rows = RefundReportQuery::query($filters)->get();
+        $startedAt = microtime(true);
+        $reference = (string) Str::uuid();
+        $rowsQueryMs = null;
+        $summaryMs = null;
+        $rowCount = 0;
+
+        try {
+        $rowsStartedAt = microtime(true);
+        $rows = RefundReportQuery::rows($filters)
+            ->orderByDesc('r.created_at')
+            ->orderByDesc('r.id')
+            ->get();
+        $rowsQueryMs = (int) round((microtime(true) - $rowsStartedAt) * 1000);
+        $rowCount = $rows->count();
+
+        $referencesStartedAt = microtime(true);
+        $references = RefundReportQuery::tenderReferencesFor(
+            $rows->pluck('refund_transaction_id')->filter()->unique()->values()->all()
+        );
+        $rows->each(function ($row) use ($references) {
+            $transactionReferences = $references[$row->refund_transaction_id] ?? null;
+            $row->official_tender_references = $transactionReferences->official_tender_references ?? null;
+            $row->purchase_references = $transactionReferences->purchase_references ?? null;
+        });
+        $referencesMs = (int) round((microtime(true) - $referencesStartedAt) * 1000);
+
+        $summaryStartedAt = microtime(true);
         $summary = RefundReportQuery::summary($filters);
+        $summaryMs = (int) round((microtime(true) - $summaryStartedAt) * 1000);
         $rows->transform(function ($row) {
             $row->refund_reference_display = $row->refund_reference
                 ? $this->refundNumGenerator($row->refund_reference)
@@ -191,8 +243,8 @@ class ReportRefundController extends Controller
             return $row;
         });
 
-        try {
-            return Pdf::loadView('reports.refund.pdf', [
+            $pdfStartedAt = microtime(true);
+            $response = Pdf::loadView('reports.refund.pdf', [
                 'filters' => $filters,
                 'rows' => $rows,
                 'summary' => $summary,
@@ -200,14 +252,36 @@ class ReportRefundController extends Controller
             ])
                 ->setPaper('a4', 'landscape')
                 ->download('Laporan-Pemulangan-Bayaran-SUK-Selangor.pdf');
+
+            $elapsedMs = (int) round((microtime(true) - $startedAt) * 1000);
+            if ($elapsedMs >= 2000) {
+                Log::warning('Laporan pemulangan bayaran PDF mengambil masa lama.', [
+                    'reference' => $reference,
+                    'total_ms' => $elapsedMs,
+                    'rows_query_ms' => $rowsQueryMs,
+                    'tender_references_ms' => $referencesMs,
+                    'summary_ms' => $summaryMs,
+                    'pdf_render_ms' => (int) round((microtime(true) - $pdfStartedAt) * 1000),
+                    'row_count' => $rowCount,
+                ]);
+            }
+
+            return $response;
         } catch (Throwable $exception) {
             Log::error('PDF laporan pemulangan bayaran gagal dijana.', [
+                'reference' => $reference,
+                'elapsed_ms' => (int) round((microtime(true) - $startedAt) * 1000),
+                'rows_query_ms' => $rowsQueryMs,
+                'tender_references_ms' => $referencesMs ?? null,
+                'summary_ms' => $summaryMs,
+                'row_count' => $rowCount,
                 'exception_class' => get_class($exception),
                 'exception_code' => $exception->getCode(),
+                'exception_message' => mb_substr($exception->getMessage(), 0, 1500),
             ]);
 
             return redirect()->route('reports.refund.index', $filters)
-                ->with('report_refund_error', 'PDF gagal dijana. Sila cuba lagi.');
+                ->with('report_refund_error', 'PDF gagal dijana. Rujukan: ' . $reference);
         }
     }
 

@@ -5,10 +5,9 @@ namespace App\Exports;
 use App\Services\RefundReportQuery;
 use App\Traits\Helper;
 use Carbon\Carbon;
-use Illuminate\Database\Query\Builder;
-use Maatwebsite\Excel\Concerns\FromQuery;
+use Illuminate\Support\Collection;
+use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\WithColumnFormatting;
-use Maatwebsite\Excel\Concerns\WithCustomChunkSize;
 use Maatwebsite\Excel\Concerns\WithCustomValueBinder;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
@@ -22,12 +21,11 @@ use PhpOffice\PhpSpreadsheet\Shared\Date;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 class RefundReport extends DefaultValueBinder implements
-    FromQuery,
+    FromCollection,
     WithMapping,
     WithHeadings,
     WithTitle,
     WithColumnFormatting,
-    WithCustomChunkSize,
     WithCustomValueBinder,
     WithStrictNullComparison,
     WithStyles
@@ -40,9 +38,24 @@ class RefundReport extends DefaultValueBinder implements
     {
     }
 
-    public function query(): Builder
+    public function collection(): Collection
     {
-        return RefundReportQuery::query($this->filters);
+        $rows = RefundReportQuery::rows($this->filters)
+            ->orderByDesc('r.created_at')
+            ->orderByDesc('r.id')
+            ->get();
+
+        $references = RefundReportQuery::tenderReferencesFor(
+            $rows->pluck('refund_transaction_id')->filter()->unique()->values()->all()
+        );
+
+        $rows->each(function ($row) use ($references) {
+            $transactionReferences = $references[$row->refund_transaction_id] ?? null;
+            $row->official_tender_references = $transactionReferences->official_tender_references ?? null;
+            $row->purchase_references = $transactionReferences->purchase_references ?? null;
+        });
+
+        return $rows;
     }
 
     public function headings(): array
@@ -98,11 +111,6 @@ class RefundReport extends DefaultValueBinder implements
             'J' => '#,##0.00',
             'L' => 'dd/mm/yyyy',
         ];
-    }
-
-    public function chunkSize(): int
-    {
-        return 500;
     }
 
     public function styles(Worksheet $sheet): array
