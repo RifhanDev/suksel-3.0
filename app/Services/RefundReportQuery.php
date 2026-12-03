@@ -88,6 +88,55 @@ final class RefundReportQuery
             ->orderByDesc('r.id');
     }
 
+    public static function count(array $filters = []): int
+    {
+        return self::query($filters, false)->count('r.id');
+    }
+
+    public static function rows(array $filters = []): Builder
+    {
+        return self::query($filters, false)
+            ->leftJoin('vendors as refund_vendor', 'refund_vendor.id', '=', 'r.vendor_id')
+            ->leftJoin('vendors as transaction_vendor', 'transaction_vendor.id', '=', 'tx.vendor_id')
+            ->select([
+                'r.id',
+                'r.transaction_id as refund_transaction_id',
+                'r.number as refund_reference',
+                'r.created_at as application_date',
+                'r.name as applicant_name',
+                DB::raw('COALESCE(refund_vendor.name, transaction_vendor.name) as company_name'),
+                'tx.number as transaction_number',
+                'tx.gateway_reference',
+                'tx.vendor_id as transaction_vendor_id',
+                'tx.created_at as transaction_date',
+                'tx.amount as original_amount',
+                'r.amount as refund_amount',
+                'r.status',
+                'r.updated_at as decision_date',
+                'r.remark',
+                'r.rejection_reason',
+                'r.rejection_template_id',
+            ]);
+    }
+
+    public static function tenderReferencesFor(array $transactionIds): array
+    {
+        if ($transactionIds === []) {
+            return [];
+        }
+
+        return DB::table('tender_vendors as tv')
+            ->join('tenders as t', 't.id', '=', 'tv.tender_id')
+            ->whereIn('tv.transaction_id', $transactionIds)
+            ->select('tv.transaction_id')
+            ->selectRaw("GROUP_CONCAT(DISTINCT NULLIF(CONCAT_WS(' / ', NULLIF(t.ref_number, ''), NULLIF(t.no_tender, '')), '') SEPARATOR '; ') AS official_tender_references")
+            ->selectRaw("GROUP_CONCAT(DISTINCT NULLIF(tv.ref_number, '') SEPARATOR '; ') AS purchase_references")
+            ->groupBy('tv.transaction_id')
+            ->get()
+            ->keyBy('transaction_id')
+            ->all();
+    }
+
     public static function summary(array $filters = []): object
     {
         $summary = self::query($filters, false)

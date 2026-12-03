@@ -36,37 +36,37 @@
         <div class="col-12 col-sm-6 col-xl-2">
             <div class="content-card p-3 h-100 refund-summary-card">
                 <div class="small text-muted">Jumlah Permohonan Pemulangan Bayaran</div>
-                <div class="h4 fw-bold mb-0 mt-2">{{ number_format((int) $summary->total) }}</div>
+                <div class="h4 fw-bold mb-0 mt-2" data-refund-summary="total">—</div>
             </div>
         </div>
         <div class="col-12 col-sm-6 col-xl-2">
             <div class="content-card p-3 h-100 refund-summary-card">
                 <div class="small text-muted">Dalam Semakan BPM</div>
-                <div class="h4 fw-bold mb-0 mt-2">{{ number_format((int) $summary->in_review) }}</div>
+                <div class="h4 fw-bold mb-0 mt-2" data-refund-summary="in_review">—</div>
             </div>
         </div>
         <div class="col-12 col-sm-6 col-xl-2">
             <div class="content-card p-3 h-100 refund-summary-card">
                 <div class="small text-muted">Lulus BPM</div>
-                <div class="h4 fw-bold mb-0 mt-2">{{ number_format((int) $summary->approved) }}</div>
+                <div class="h4 fw-bold mb-0 mt-2" data-refund-summary="approved">—</div>
             </div>
         </div>
         <div class="col-12 col-sm-6 col-xl-2">
             <div class="content-card p-3 h-100 refund-summary-card">
                 <div class="small text-muted">Ditolak BPM</div>
-                <div class="h4 fw-bold mb-0 mt-2">{{ number_format((int) $summary->rejected) }}</div>
+                <div class="h4 fw-bold mb-0 mt-2" data-refund-summary="rejected">—</div>
             </div>
         </div>
         <div class="col-12 col-sm-6 col-xl-2">
             <div class="content-card p-3 h-100 refund-summary-card">
                 <div class="small text-muted">Amaun Pemulangan Bayaran Dimohon</div>
-                <div class="h5 fw-bold mb-0 mt-2">RM {{ number_format((float) $summary->requested_amount, 2) }}</div>
+                <div class="h5 fw-bold mb-0 mt-2">RM <span data-refund-summary="requested_amount">—</span></div>
             </div>
         </div>
         <div class="col-12 col-sm-6 col-xl-2">
             <div class="content-card p-3 h-100 refund-summary-card">
                 <div class="small text-muted">Amaun Pemulangan Bayaran Diluluskan</div>
-                <div class="h5 fw-bold mb-0 mt-2">RM {{ number_format((float) $summary->approved_amount, 2) }}</div>
+                <div class="h5 fw-bold mb-0 mt-2">RM <span data-refund-summary="approved_amount">—</span></div>
             </div>
         </div>
     </div>
@@ -203,9 +203,22 @@
                     bottomStart: 'info',
                     bottomEnd: 'paging'
                 },
-                ajax: tableElement.data('url'),
+                ajax: {
+                    url: tableElement.data('url'),
+                    dataSrc: function (response) {
+                        const summary = response.summary || {};
+                        $('[data-refund-summary="total"]').text(Number(summary.total || 0).toLocaleString('ms-MY'));
+                        $('[data-refund-summary="in_review"]').text(Number(summary.in_review || 0).toLocaleString('ms-MY'));
+                        $('[data-refund-summary="approved"]').text(Number(summary.approved || 0).toLocaleString('ms-MY'));
+                        $('[data-refund-summary="rejected"]').text(Number(summary.rejected || 0).toLocaleString('ms-MY'));
+                        $('[data-refund-summary="requested_amount"]').text(money.format(Number(summary.requested_amount || 0)));
+                        $('[data-refund-summary="approved_amount"]').text(money.format(Number(summary.approved_amount || 0)));
+
+                        return response.data || [];
+                    }
+                },
                 columns: [
-                    { data: null, width: '56px', orderable: false, searchable: false, className: 'text-muted text-center', render: (data, type, row, meta) => meta.row + meta.settings._iDisplayStart + 1 },
+                    { data: 'row_number', width: '56px', orderable: false, searchable: false, className: 'text-muted text-center' },
                     { data: 'refund_reference', name: 'r.number', width: '160px', className: 'font-monospace fw-semibold' },
                     { data: 'application_date', name: 'r.created_at', width: '130px', className: 'text-nowrap' },
                     { data: 'company_applicant', width: '220px', orderable: false, searchable: false },
