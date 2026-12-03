@@ -1049,6 +1049,12 @@
                         </a>
                         <div class="collapse {{ $isLaporanMenuActive ? 'show' : '' }}" id="menuReport">
                             <ul class="sidebar-submenu">
+                                @if (\App\Support\ReportAccess::allows(Auth::user(), 'Report:view:fpx_b2b_b2c'))
+                                    <li><a class="submenu-item {{ request()->is('reports/fpx*') ? 'active' : '' }}" href="{{ route('reports.fpx.index') }}">
+                                            <div class="submenu-icon" style="{{ request()->is('reports/fpx*') ? 'background-color: var(--sg-yellow); transform: scale(1.2); box-shadow: 0 0 5px var(--sg-yellow);' : '' }}"></div>
+                                            <span class="{{ request()->is('reports/fpx*') ? 'text-white' : '' }}">Laporan B2B &amp; B2C</span>
+                                        </a></li>
+                                @endif
                                 @if (\App\Support\ReportAccess::allows(Auth::user(), 'Report:view:revenue_yearly'))
                                     <li><a class="submenu-item {{ request()->is('reports/revenue') ? 'active' : '' }}" href="{{ asset('reports/revenue') }}">
                                             <div class="submenu-icon" style="{{ request()->is('reports/revenue') ? 'background-color: var(--sg-yellow); transform: scale(1.2); box-shadow: 0 0 5px var(--sg-yellow);' : '' }}"></div>

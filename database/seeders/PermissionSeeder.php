@@ -128,6 +128,7 @@ class PermissionSeeder extends Seeder
             ['id' => 89, 'group_name' => 'SmtpMails', 'name' => 'SmtpMails:create', 'display_name' => 'Create new mail smtp', 'created_at' => '2023-04-29 03:46:14', 'updated_at' => null],
             ['id' => 90, 'group_name' => 'SmtpMails', 'name' => 'SmtpMails:edit', 'display_name' => 'Edit existing smtp mail', 'created_at' => '2023-04-29 03:46:14', 'updated_at' => null],
             ['id' => 91, 'group_name' => 'SmtpMails', 'name' => 'SmtpMails:delete', 'display_name' => 'Delete existing smtp mail', 'created_at' => '2023-04-29 03:46:14', 'updated_at' => null],
+            ['id' => 92, 'group_name' => 'Report', 'name' => 'Report:view:fpx_b2b_b2c', 'display_name' => 'Lihat dan jana laporan transaksi FPX B2B/B2C', 'created_at' => '2026-12-02 00:00:00', 'updated_at' => null],
         ];
 
         // Insert all rows in a single query

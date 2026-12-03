@@ -38,7 +38,10 @@ final class ReportAccess
             return false;
         }
 
-        return $user->hasRole('Admin') || $user->hasRole('Agency Admin');
+        return $user->can('Report:view')
+            || $user->can('Report:view:fpx_b2b_b2c')
+            || $user->hasRole('Admin')
+            || $user->hasRole('Agency Admin');
     }
 
     public static function allows(?User $user, string ...$permissions): bool

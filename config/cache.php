@@ -57,6 +57,12 @@ return [
             'path' => storage_path('framework/cache/data'),
         ],
 
+        'fpx_excel' => [
+            'driver' => 'file',
+            'path' => storage_path('framework/cache/fpx-excel'),
+            'lock_path' => storage_path('framework/cache/fpx-excel'),
+        ],
+
         'memcached' => [
             'driver' => 'memcached',
             'persistent_id' => env('MEMCACHED_PERSISTENT_ID'),

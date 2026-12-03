@@ -8,7 +8,7 @@
 	  	<a href="javascript:window.print()" class="pull-right print hidden-print"><i class="fa fa-print"></i> Cetak</a>
 	</h4>
 
-	<table class="table table-bordered datatables">
+	<table class="table table-bordered">
 		<thead class="bg-blue-selangor">
 			<tr>
 				<th>Bil.</th>
@@ -24,7 +24,7 @@
 			</tr>
 		</thead>
 		<tbody>
-			<?php $count = 1; ?>
+			<?php $count = $vendors->firstItem() ?? 1; ?>
 			@forelse($vendors as $vendor)
 				<tr>
 					<td>{{ $count }}</td>
@@ -52,4 +52,3 @@
 	<?php echo $vendors->appends(array('district' => $district))->links(); ?>
 
 @endsection
-@include('reports.footer-scripts')

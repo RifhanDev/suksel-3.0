@@ -81,6 +81,7 @@ use App\Http\Controllers\ReportUserActiveController;
 use App\Http\Controllers\ReportVendorDistrictController;
 use App\Http\Controllers\ReportUserActivityController;
 use App\Http\Controllers\ReportUserLoginController;
+use App\Http\Controllers\ReportFpxController;
 use App\Http\Controllers\DummyController;
 use App\Http\Controllers\JawatankuasaController;
 use App\Http\Controllers\TechnicalChecklistController;
@@ -1026,6 +1027,14 @@ Route::middleware(['auth'])->group(function () {
 
 
 	// Reports — Admin + Agency Admin (ACL in ReportAccess / controllers)
+	Route::get('reports/fpx', [ReportFpxController::class, 'index'])->name('reports.fpx.index');
+	Route::get('reports/fpx/{type}/check', [ReportFpxController::class, 'check'])
+		->whereIn('type', ['b2b', 'b2c'])
+		->name('reports.fpx.check');
+	Route::get('reports/fpx/{type}/excel', [ReportFpxController::class, 'excel'])
+		->whereIn('type', ['b2b', 'b2c'])
+		->name('reports.fpx.excel');
+
 	Route::get('reports/revenue', [ReportRevenueController::class, 'index']);
 	Route::post('reports/revenue', [ReportRevenueController::class, 'view']);
 	Route::get('reports/revenue/excel', [ReportRevenueController::class, 'excel']);
