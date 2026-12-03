@@ -75,19 +75,19 @@
 					$matchedVendorCodes = $vendor->vendorCodes;
 					$mofLabels = $matchedVendorCodes
 						->filter(fn ($vendorCode) => $vendorCode->code_type === 'mof' && in_array((int) $vendorCode->code_id, $selectedMofCodeIds, true))
-						->map(fn ($vendorCode) => $vendorCode->code?->label)
+						->map(fn ($vendorCode) => $vendorCode->code?->code)
 						->filter()
 						->unique()
 						->values();
 					$cidbGradeLabels = $matchedVendorCodes
 						->filter(fn ($vendorCode) => $vendorCode->code_type === 'cidb-g' && in_array((int) $vendorCode->code_id, $selectedCidbGradeIds, true))
-						->map(fn ($vendorCode) => $vendorCode->code?->label)
+						->map(fn ($vendorCode) => $vendorCode->code?->code)
 						->filter()
 						->unique()
 						->values();
 					$cidbLabels = $matchedVendorCodes
 						->filter(fn ($vendorCode) => $vendorCode->code_type === 'cidb' && in_array((int) $vendorCode->code_id, $selectedCidbCodeIds, true))
-						->map(fn ($vendorCode) => $vendorCode->code?->label)
+						->map(fn ($vendorCode) => $vendorCode->code?->code)
 						->filter()
 						->unique()
 						->values();
