@@ -1049,6 +1049,12 @@
                         </a>
                         <div class="collapse {{ $isLaporanMenuActive ? 'show' : '' }}" id="menuReport">
                             <ul class="sidebar-submenu">
+                                @if (Auth::user()->hasRole('Admin'))
+                                    <li><a class="submenu-item {{ request()->is('reports/refund*') ? 'active' : '' }}" href="{{ route('reports.refund.index') }}">
+                                            <div class="submenu-icon" style="{{ request()->is('reports/refund*') ? 'background-color: var(--sg-yellow); transform: scale(1.2); box-shadow: 0 0 5px var(--sg-yellow);' : '' }}"></div>
+                                            <span class="{{ request()->is('reports/refund*') ? 'text-white' : '' }}">Laporan Pemulangan Bayaran</span>
+                                        </a></li>
+                                @endif
                                 @if (\App\Support\ReportAccess::allows(Auth::user(), 'Report:view:fpx_b2b_b2c'))
                                     <li><a class="submenu-item {{ request()->is('reports/fpx*') ? 'active' : '' }}" href="{{ route('reports.fpx.index') }}">
                                             <div class="submenu-icon" style="{{ request()->is('reports/fpx*') ? 'background-color: var(--sg-yellow); transform: scale(1.2); box-shadow: 0 0 5px var(--sg-yellow);' : '' }}"></div>

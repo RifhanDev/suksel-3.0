@@ -82,6 +82,7 @@ use App\Http\Controllers\ReportVendorDistrictController;
 use App\Http\Controllers\ReportUserActivityController;
 use App\Http\Controllers\ReportUserLoginController;
 use App\Http\Controllers\ReportFpxController;
+use App\Http\Controllers\ReportRefundController;
 use App\Http\Controllers\DummyController;
 use App\Http\Controllers\JawatankuasaController;
 use App\Http\Controllers\TechnicalChecklistController;
@@ -1037,6 +1038,11 @@ Route::middleware(['auth'])->group(function () {
 	Route::get('reports/fpx/{type}/excel', [ReportFpxController::class, 'excel'])
 		->whereIn('type', ['b2b', 'b2c'])
 		->name('reports.fpx.excel');
+
+	Route::get('reports/refund', [ReportRefundController::class, 'index'])->name('reports.refund.index');
+	Route::get('reports/refund/data', [ReportRefundController::class, 'data'])->name('reports.refund.data');
+	Route::get('reports/refund/excel', [ReportRefundController::class, 'excel'])->name('reports.refund.excel');
+	Route::get('reports/refund/pdf', [ReportRefundController::class, 'pdf'])->name('reports.refund.pdf');
 
 	Route::get('reports/revenue', [ReportRevenueController::class, 'index']);
 	Route::post('reports/revenue', [ReportRevenueController::class, 'view']);
