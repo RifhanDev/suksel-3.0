@@ -177,7 +177,9 @@ class ReportAgencyTransactionController extends Controller
 			->with([
 				'tender:id,ref_number,name,advertise_start_date,advertise_stop_date,document_start_date,document_stop_date,submission_datetime,organization_unit_id,price',
 				'vendor:id,name',
-				'transaction:id,created_at,number,receipt_number,method,gateway_reference,vendor_id,status',
+				// receipt_number is an accessor (vendor_id-gateway_reference), not a DB column —
+				// selecting it causes SQLSTATE 1054 Unknown column on production.
+				'transaction:id,created_at,number,method,gateway_reference,vendor_id,status',
 			]);
 	}
 
