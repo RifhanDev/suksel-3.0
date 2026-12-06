@@ -594,6 +594,14 @@
 				'vendor' => $vendor,
 				'trigger' => 'none',
 			])
+			@include('components.vendor-prestasi-meta', [
+				'vendor' => $vendor,
+				'trigger' => 'none',
+			])
+			@include('components.vendor-directors-meta', [
+				'vendor' => $vendor,
+				'trigger' => 'none',
+			])
 		@endforeach
 	@endif
 @endsection
@@ -953,6 +961,28 @@
 						'" title="Perincian CIDB">CIDB</button></td>';
 				}
 
+				function mpPrestasiCell(p) {
+					if (!p.vendor_id) {
+						return '<td class="text-center"><span class="text-muted small">—</span></td>';
+					}
+
+					return '<td class="text-center">' +
+						'<button type="button" class="btn btn-sm btn-kt-teal py-0 px-2 fw-semibold" ' +
+						'data-bs-toggle="modal" data-bs-target="#vendorPrestasiModal-' + escapeHtml(String(p.vendor_id)) +
+						'" title="Prestasi Pembekal">Prestasi</button></td>';
+				}
+
+				function mpDirectorsCell(p) {
+					if (!p.vendor_id) {
+						return '<td class="text-center"><span class="text-muted small">—</span></td>';
+					}
+
+					return '<td class="text-center">' +
+						'<button type="button" class="btn btn-sm btn-kt-teal py-0 px-2 fw-semibold" ' +
+						'data-bs-toggle="modal" data-bs-target="#vendorDirectorsModal-' + escapeHtml(String(p.vendor_id)) +
+						'" title="Lembaga Pengarah">Pengarah</button></td>';
+				}
+
 				function mpRenderSuppliers() {
 					const item = pemilihanState.items[mpSelectedItemIndex];
 					const $b = $('#mp-pembekal-body');
@@ -1013,8 +1043,8 @@
 							'<td class="text-center">' + escapeHtml(String(p.kedudukan_penilaian ?? '—')) +
 							'</td>' +
 							'<td class="text-center small">' + escapeHtml(p.status_mof || '—') + '</td>' +
-							'<td class="text-center text-muted small">—</td>' +
-							'<td class="text-center text-muted small">—</td>' +
+							mpPrestasiCell(p) +
+							mpDirectorsCell(p) +
 							mpCidbCell(p) +
 							'<td class="small">' + escapeHtml(p.keputusan_urusetia || '—') + '</td>' +
 							'<td class="small">' + escapeHtml(p.catatan_urusetia || '—') + '</td>' +
