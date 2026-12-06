@@ -195,7 +195,7 @@
                     </div>
                 @endif
 
-                <form method="POST" action="{{ action('AuthController@doResetPassword') }}" autocomplete="off">
+                <form method="POST" action="{{ url('auth/reset') }}" autocomplete="off">
                     @csrf
                     <input type="hidden" name="token" value="{{ $token }}">
 
