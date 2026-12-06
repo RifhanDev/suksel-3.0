@@ -255,7 +255,12 @@ class JawatankuasaPerolehanController extends Controller
             $pemilihanItems = JawatankuasaPerolehanPemilihanItem::query()
                 ->where('tender_id', $tender->id)
                 ->with(['petenders' => function ($q) {
-                    $q->orderBy('sort_order')->with('vendor:id,name,meta');
+                    $q->orderBy('sort_order')->with([
+                        'vendor' => function ($vq) {
+                            $vq->select('id', 'name', 'meta')
+                                ->withCount(['directors', 'petenderPerformances']);
+                        },
+                    ]);
                 }])
                 ->orderBy('sort_order')
                 ->get();
@@ -288,6 +293,8 @@ class JawatankuasaPerolehanController extends Controller
                         ->map(function (JawatankuasaPerolehanPemilihanPetender $p) use ($item, $isEbidding, $bidsByItemVendor, $bidSpecBreakdown, $kodPembekalByVendor) {
                             $hasCidbMeta = $p->vendor_id
                                 && is_array(VendorCidbMeta::normalizeMeta(is_array($p->vendor?->meta) ? $p->vendor->meta : null));
+                            $hasPrestasi = $p->vendor_id && (int) ($p->vendor?->petender_performances_count ?? 0) > 0;
+                            $hasDirectors = $p->vendor_id && (int) ($p->vendor?->directors_count ?? 0) > 0;
 
                             $hargaTawaran = (float) ($p->harga_tawaran ?? 0);
                             $vendorId = (int) ($p->vendor_id ?? 0);
@@ -305,6 +312,8 @@ class JawatankuasaPerolehanController extends Controller
                                 'vendor_id' => $p->vendor_id,
                                 'vendor_name' => (string) ($p->vendor->name ?? '-'),
                                 'cidb_has_meta' => $hasCidbMeta,
+                                'has_prestasi' => $hasPrestasi,
+                                'has_directors' => $hasDirectors,
                                 'bil_label' => $bilLabel,
                                 'status_bumiputra' => $p->status_bumiputra ?: '',
                                 'harga_tawaran' => (string) $hargaTawaran,
@@ -316,7 +325,6 @@ class JawatankuasaPerolehanController extends Controller
                                 'kedudukan_penilaian' => $p->kedudukan_penilaian,
                                 'status_mof' => $p->status_mof ?: '',
                                 'tindakan_disiplin' => null,
-                                'lembaga_pengarah_papar_url' => null,
                                 'keputusan_urusetia' => $p->keputusan_urusetia ?: '',
                                 'catatan_urusetia' => $p->catatan_urusetia ?: '',
                             ];
@@ -388,7 +396,15 @@ class JawatankuasaPerolehanController extends Controller
 
             $pemilihanVendors = $vendorIds->isEmpty()
                 ? collect()
-                : Vendor::query()->whereIn('id', $vendorIds)->get(['id', 'name', 'meta']);
+                : Vendor::query()
+                    ->whereIn('id', $vendorIds)
+                    ->with([
+                        'directors' => fn ($q) => $q->orderBy('name'),
+                        'petenderPerformances' => fn ($q) => $q
+                            ->with(['tender:id,ref_number,name', 'user:id,name', 'performanceCriteria'])
+                            ->orderByDesc('acquisition_date'),
+                    ])
+                    ->get(['id', 'name', 'meta', 'address']);
         }
 
         return view('newModule.jawatankuasaPerolehan.form', compact(
