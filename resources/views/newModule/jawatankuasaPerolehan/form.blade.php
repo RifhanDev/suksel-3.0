@@ -950,15 +950,48 @@
 					});
 				}
 
+				const mpIconStroke =
+					' xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none"' +
+					' stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
+
+				// Prestasi: bar chart
+				const mpPrestasiIconSvg = '<svg' + mpIconStroke + '>' +
+					'<line x1="6" y1="20" x2="6" y2="10"></line>' +
+					'<line x1="12" y1="20" x2="12" y2="4"></line>' +
+					'<line x1="18" y1="20" x2="18" y2="14"></line>' +
+					'</svg>';
+
+				// Pengarah: people
+				const mpDirectorsIconSvg = '<svg' + mpIconStroke + '>' +
+					'<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>' +
+					'<circle cx="9" cy="7" r="4"></circle>' +
+					'<path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>' +
+					'<path d="M16 3.13a4 4 0 0 1 0 7.75"></path>' +
+					'</svg>';
+
+				// CIDB: document
+				const mpCidbIconSvg = '<svg' + mpIconStroke + '>' +
+					'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>' +
+					'<polyline points="14 2 14 8 20 8"></polyline>' +
+					'<line x1="16" y1="13" x2="8" y2="13"></line>' +
+					'<line x1="16" y1="17" x2="8" y2="17"></line>' +
+					'</svg>';
+
+				function mpMetaIconBtn(modalTarget, title, iconSvg) {
+					return '<button type="button" class="btn btn-sm btn-link p-0 d-inline-flex align-items-center justify-content-center text-decoration-none" ' +
+						'style="color:#0f766e;" data-bs-toggle="modal" data-bs-target="' + modalTarget +
+						'" title="' + escapeHtml(title) + '" aria-label="' + escapeHtml(title) + '">' +
+						iconSvg + '</button>';
+				}
+
 				function mpCidbCell(p) {
 					if (!p.vendor_id || !p.cidb_has_meta) {
 						return '<td class="text-center"><span class="text-muted small">—</span></td>';
 					}
 
 					return '<td class="text-center">' +
-						'<button type="button" class="btn btn-sm btn-kt-teal py-0 px-2 fw-semibold" ' +
-						'data-bs-toggle="modal" data-bs-target="#cidbMetaModal-' + escapeHtml(String(p.vendor_id)) +
-						'" title="Perincian CIDB">CIDB</button></td>';
+						mpMetaIconBtn('#cidbMetaModal-' + escapeHtml(String(p.vendor_id)), 'Perincian CIDB', mpCidbIconSvg) +
+						'</td>';
 				}
 
 				function mpPrestasiCell(p) {
@@ -967,9 +1000,8 @@
 					}
 
 					return '<td class="text-center">' +
-						'<button type="button" class="btn btn-sm btn-kt-teal py-0 px-2 fw-semibold" ' +
-						'data-bs-toggle="modal" data-bs-target="#vendorPrestasiModal-' + escapeHtml(String(p.vendor_id)) +
-						'" title="Prestasi Pembekal">Prestasi</button></td>';
+						mpMetaIconBtn('#vendorPrestasiModal-' + escapeHtml(String(p.vendor_id)), 'Prestasi Pembekal', mpPrestasiIconSvg) +
+						'</td>';
 				}
 
 				function mpDirectorsCell(p) {
@@ -978,9 +1010,8 @@
 					}
 
 					return '<td class="text-center">' +
-						'<button type="button" class="btn btn-sm btn-kt-teal py-0 px-2 fw-semibold" ' +
-						'data-bs-toggle="modal" data-bs-target="#vendorDirectorsModal-' + escapeHtml(String(p.vendor_id)) +
-						'" title="Lembaga Pengarah">Pengarah</button></td>';
+						mpMetaIconBtn('#vendorDirectorsModal-' + escapeHtml(String(p.vendor_id)), 'Lembaga Pengarah', mpDirectorsIconSvg) +
+						'</td>';
 				}
 
 				function mpRenderSuppliers() {
