@@ -312,7 +312,8 @@ class AuthController extends Controller
 
    public function resetPassword(Request $request, $token)
    {
-      $email = PasswordReminder::where('token', $request->token)->first();
+      // Use route param — $request->token is empty on GET /auth/reset/{token}.
+      $email = PasswordReminder::where('token', $token)->first();
       if ($email)
          return view('home.reset_password')->with('token', $token);
       else {
@@ -327,26 +328,31 @@ class AuthController extends Controller
     */
    public function doResetPassword(Request $request)
    {
+      $token = (string) $request->input('token', '');
+      $back = $token !== '' ? 'auth/reset/' . $token : 'auth/forgot_password';
 
-
-      //    $validator = Validator::make($request->all(), [
-
-      // 'token'	=> ['required'],
-      // 'password' => ['required','min:8','confirmed','regex:/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[$@$!%*?&])[A-Za-z\d$@$!%*?&]{1,}$/u'],
-      // 'password_confirmation' => ['required']
-      //    ]);
-
-      $validator = Validator::make($request->all(), User::$_rules['changePassword']);
+      $validator = Validator::make($request->all(), array_merge(
+         ['token' => 'required'],
+         User::$_rules['changePassword']
+      ));
 
       if ($validator->fails()) {
          $error_msg = trans('auth.alerts.wrong_password_reset');
-         return redirect('auth/reset/' . $request->token)->withErrors($validator)->withInput()->with('error', $error_msg);
+         return redirect($back)->withErrors($validator)->withInput()->with('error', $error_msg);
       }
 
-      $email = PasswordReminder::where('token', $request->token)->first();
+      try {
+         $reminder = PasswordReminder::where('token', $token)->first();
 
-      if ($email) {
-         $user = User::where('email', $email->email)->first();
+         if (! $reminder) {
+            return redirect($back)->withInput()->with('error', trans('auth.alerts.wrong_token'));
+         }
+
+         $user = User::where('email', $reminder->email)->first();
+         if (! $user) {
+            return redirect($back)->withInput()->with('error', trans('auth.alerts.wrong_token'));
+         }
+
          $user->password = Hash::make($request->password);
          $user->password_changed_at = now();
 
@@ -355,30 +361,43 @@ class AuthController extends Controller
             $user->confirmed = 1;
          }
 
-         if ($user->save()) {
-            PasswordReminder::where('email', $email->email)->where('token', $request->token)->delete();
-            UserHistory::log($user->id, 'password-reset');
+         if (! $user->save()) {
+            return redirect($back)->withInput()->with('error', trans('auth.alerts.wrong_password_reset'));
+         }
 
-            if ($pendingAgencyApproval) {
-               if (auth()->check()) {
-                  auth()->logout();
-                  $request->session()->invalidate();
-                  $request->session()->regenerateToken();
-               }
+         PasswordReminder::where('email', $reminder->email)->where('token', $token)->delete();
+         UserHistory::log($user->id, 'password-reset');
 
-               (new UserRegistrationNotifier())->notifyAgencyAdmins($user);
-
-               return redirect()->route('auth.pending-agency-approval');
+         if ($pendingAgencyApproval) {
+            if (auth()->check()) {
+               auth()->logout();
+               $request->session()->invalidate();
+               $request->session()->regenerateToken();
             }
 
-            return redirect('/')->with('notice', trans('auth.alerts.password_reset'));
-         } else {
-            $error_msg = trans('auth.alerts.wrong_password_reset');
-            return redirect('auth/reset/' . $request->token)->withInput()->with('error', $error_msg);
+            // Never block the HTTP response on SMTP — sync Mail::send was hanging
+            // the "Tetapkan Kata Laluan" submit until gateway timeout (Ralat sistem).
+            $userId = (int) $user->id;
+            dispatch(function () use ($userId) {
+               $fresh = User::query()->find($userId);
+               if ($fresh) {
+                  (new UserRegistrationNotifier())->notifyAgencyAdmins($fresh);
+               }
+            })->afterResponse();
+
+            return redirect()->route('auth.pending-agency-approval');
          }
-      } else {
-         $error_msg = trans('auth.alerts.wrong_token');
-         return redirect('auth/reset/' . $request->token)->withInput()->with('error', $error_msg);
+
+         return redirect('/')->with('notice', trans('auth.alerts.password_reset'));
+      } catch (\Throwable $e) {
+         Log::error('Password reset failed', [
+            'token_present' => $token !== '',
+            'error' => $e->getMessage(),
+         ]);
+
+         return redirect($back)
+            ->withInput($request->except('password', 'password_confirmation'))
+            ->with('error', 'Penetapan kata laluan tidak berjaya. Sila cuba semula atau minta pautan baharu.');
       }
    }
 

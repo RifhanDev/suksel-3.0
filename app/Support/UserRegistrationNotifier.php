@@ -41,14 +41,16 @@ class UserRegistrationNotifier
 
         foreach ($recipients as $admin) {
             try {
-                Mail::to(trim($admin->email))->send(new PendingAgencyApprovalNotification($user, $admin));
-                Log::info('[UserRegistrationNotifier] Pending approval email sent.', [
+                // queue() so a slow/broken SMTP does not block the caller (e.g. password reset).
+                // With QUEUE_CONNECTION=sync this still runs inline — callers should prefer afterResponse.
+                Mail::to(trim($admin->email))->queue(new PendingAgencyApprovalNotification($user, $admin));
+                Log::info('[UserRegistrationNotifier] Pending approval email queued.', [
                     'new_user_id' => $user->id,
                     'recipient_id' => $admin->id,
                     'recipient_email' => $admin->email,
                 ]);
             } catch (\Throwable $e) {
-                Log::error('[UserRegistrationNotifier] Failed to send pending approval email.', [
+                Log::error('[UserRegistrationNotifier] Failed to queue pending approval email.', [
                     'new_user_id' => $user->id,
                     'recipient_id' => $admin->id,
                     'error' => $e->getMessage(),

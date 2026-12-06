@@ -4,10 +4,11 @@ namespace App\Mail;
 
 use App\User;
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
 use Illuminate\Queue\SerializesModels;
 
-class PendingAgencyApprovalNotification extends Mailable
+class PendingAgencyApprovalNotification extends Mailable implements ShouldQueue
 {
     use Queueable, SerializesModels;
 

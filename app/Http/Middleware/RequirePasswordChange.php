@@ -24,7 +24,11 @@ class RequirePasswordChange
          return $next($request);
       }
 
-      if ($request->is('profile/force_password_change') || $request->routeIs('logout')) {
+      if (
+         $request->is('profile/force_password_change')
+         || $request->is('auth/reset', 'auth/reset/*')
+         || $request->routeIs('logout')
+      ) {
          return $next($request);
       }
 
