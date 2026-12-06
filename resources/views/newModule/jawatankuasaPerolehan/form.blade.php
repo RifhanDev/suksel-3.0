@@ -420,7 +420,7 @@
 									<th>Jumlah Skor</th>
 									<th>Kedudukan Penilaian Teknikal Kewangan</th>
 									<th>Status Pendaftaran MOF</th>
-									<th colspan="2">Maklumat Tambahan</th>
+									<th colspan="3">Maklumat Tambahan</th>
 									<th>Keputusan Urusetia</th>
 									<th style="min-width:180px;">Catatan Urusetia</th>
 									<th id="mp-th-selection" class="d-none">Pemilihan</th>
@@ -430,6 +430,7 @@
 									<th colspan="{{ $showHargaBidaan ? 7 : 6 }}"></th>
 									<th class="small">Prestasi Pembekal</th>
 									<th class="small">Lembaga Pengarah</th>
+									<th class="small">Perincian CIDB</th>
 									<th id="mp-th-empty-right" colspan="2"></th>
 								</tr>
 							</thead>
@@ -586,6 +587,15 @@
 		</div>
 
 	</div>
+
+	@if ($tender && ($pemilihanVendors ?? collect())->isNotEmpty())
+		@foreach ($pemilihanVendors as $vendor)
+			@include('components.vendor-cidb-meta', [
+				'vendor' => $vendor,
+				'trigger' => 'none',
+			])
+		@endforeach
+	@endif
 @endsection
 
 @section('scripts')
@@ -932,6 +942,17 @@
 					});
 				}
 
+				function mpCidbCell(p) {
+					if (!p.vendor_id || !p.cidb_has_meta) {
+						return '<td class="text-center"><span class="text-muted small">—</span></td>';
+					}
+
+					return '<td class="text-center">' +
+						'<button type="button" class="btn btn-sm btn-kt-teal py-0 px-2 fw-semibold" ' +
+						'data-bs-toggle="modal" data-bs-target="#cidbMetaModal-' + escapeHtml(String(p.vendor_id)) +
+						'" title="Perincian CIDB">CIDB</button></td>';
+				}
+
 				function mpRenderSuppliers() {
 					const item = pemilihanState.items[mpSelectedItemIndex];
 					const $b = $('#mp-pembekal-body');
@@ -994,6 +1015,7 @@
 							'<td class="text-center small">' + escapeHtml(p.status_mof || '—') + '</td>' +
 							'<td class="text-center text-muted small">—</td>' +
 							'<td class="text-center text-muted small">—</td>' +
+							mpCidbCell(p) +
 							'<td class="small">' + escapeHtml(p.keputusan_urusetia || '—') + '</td>' +
 							'<td class="small">' + escapeHtml(p.catatan_urusetia || '—') + '</td>' +
 							selectionCell +
