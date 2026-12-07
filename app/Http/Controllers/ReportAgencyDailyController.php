@@ -21,8 +21,20 @@ class ReportAgencyDailyController extends Controller
 			return $denied;
 		}
 
-      $select_ou = OrganizationUnit::orderBy('name')->pluck('name', 'id');
-      return view('reports.agency.daily.index', compact('select_ou'));
+		$user = auth()->user();
+		$canChooseAgency = $user->hasRole('Admin');
+		$lockedOu = null;
+		$select_ou = collect();
+
+		if ($canChooseAgency) {
+			$select_ou = OrganizationUnit::orderBy('name')->pluck('name', 'id');
+		} else {
+			$lockedOu = OrganizationUnit::query()
+				->where('id', $user->organization_unit_id)
+				->first(['id', 'name']);
+		}
+
+		return view('reports.agency.daily.index', compact('select_ou', 'canChooseAgency', 'lockedOu'));
    }
 
    public function view(Request $request) {

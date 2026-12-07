@@ -1588,7 +1588,7 @@
 						@endif
 
 						@if (\App\Support\ReportAccess::canOpenMenu(Auth::user()))
-							<!-- Laporan — Admin + Agency Admin only -->
+							<!-- Laporan — Admin / Agency Admin / roles with Report:* permissions -->
 							<div class="nav-item">
 								<a class="nav-link dropdown-toggle" href="#navbar-laporan" data-bs-toggle="dropdown" role="button"
 									aria-expanded="false">

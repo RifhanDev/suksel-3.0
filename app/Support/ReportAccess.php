@@ -5,8 +5,8 @@ namespace App\Support;
 use App\User;
 
 /**
- * LAPORAN access for Admin and Agency Admin only.
- * Other agency roles (Urusetia, User, etc.) must not see the menu or open reports.
+ * LAPORAN access based on Admin role or assigned Report:* permissions.
+ * Agency Admin also keeps a permission fallback list for pre-migrate roles.
  */
 final class ReportAccess
 {
@@ -38,10 +38,25 @@ final class ReportAccess
             return false;
         }
 
-        return $user->can('Report:view')
-            || $user->can('Report:view:fpx_b2b_b2c')
-            || $user->hasRole('Admin')
-            || $user->hasRole('Agency Admin');
+        if ($user->hasRole('Admin') || $user->hasRole('Agency Admin')) {
+            return true;
+        }
+
+        if ($user->can('Report:view') || $user->can('Report:view:fpx_b2b_b2c')) {
+            return true;
+        }
+
+        foreach (self::AGENCY_ADMIN_PERMISSIONS as $permission) {
+            if ($permission === 'Report:view') {
+                continue;
+            }
+
+            if ($user->can($permission)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public static function allows(?User $user, string ...$permissions): bool
@@ -54,21 +69,18 @@ final class ReportAccess
             return true;
         }
 
-        // Agency Urusetia / Agency User etc. must not access reports even if they
-        // still have leftover Report:* permissions on their role.
-        if (! $user->hasRole('Agency Admin')) {
-            return false;
-        }
-
         foreach ($permissions as $permission) {
             if ($user->can($permission)) {
                 return true;
             }
         }
 
-        foreach ($permissions as $permission) {
-            if (in_array($permission, self::AGENCY_ADMIN_PERMISSIONS, true)) {
-                return true;
+        // Agency Admin fallback before all permissions are migrated onto the role.
+        if ($user->hasRole('Agency Admin')) {
+            foreach ($permissions as $permission) {
+                if (in_array($permission, self::AGENCY_ADMIN_PERMISSIONS, true)) {
+                    return true;
+                }
             }
         }
 
