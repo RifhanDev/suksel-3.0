@@ -13,17 +13,20 @@
         <form action="{{ action('ReportAgencyDailyController@view') }}" method="POST" target="_blank">
             @csrf
 
-            @if (Auth::user()->can('Report:view:agency_daily'))
-                <div class="mb-3">
-                    <label for="ou" class="form-label fw-semibold">Agensi <span class="text-danger">*</span></label>
+            <div class="mb-3">
+                <label for="ou" class="form-label fw-semibold">Agensi <span class="text-danger">*</span></label>
+                @if ($canChooseAgency ?? false)
                     <select name="ou" id="ou" class="form-select" required>
                         <option value="">Pilihan agensi...</option>
                         @foreach ($select_ou as $value => $label)
                             <option value="{{ $value }}">{{ $label }}</option>
                         @endforeach
                     </select>
-                </div>
-            @endif
+                @else
+                    <input type="hidden" name="ou" value="{{ optional($lockedOu)->id }}">
+                    <input type="text" id="ou" class="form-control" value="{{ optional($lockedOu)->name }}" readonly>
+                @endif
+            </div>
 
             <div class="mb-3">
                 <label for="date" class="form-label fw-semibold">Tarikh <span class="text-danger">*</span></label>
