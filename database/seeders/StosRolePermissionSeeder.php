@@ -247,6 +247,8 @@ class StosRolePermissionSeeder extends Seeder
             ['name' => 'DirectAppointment:quote', 'group_name' => 'DirectAppointment', 'display_name' => 'Sebut Harga (Syarikat)'],
             ['name' => 'DirectAppointment:decision', 'group_name' => 'DirectAppointment', 'display_name' => 'Keputusan Syarikat (Syarikat)'],
             ['name' => 'Bidding:list', 'group_name' => 'Bidding', 'display_name' => 'Bidaan'],
+            ['name' => 'ExceptionTender:list', 'group_name' => 'Kebenaran Khas', 'display_name' => 'Senarai Kebenaran Khas'],
+            ['name' => 'ExceptionTender:approve', 'group_name' => 'Kebenaran Khas', 'display_name' => 'Lulus / Tolak Kebenaran Khas'],
         ];
     }
 
@@ -298,6 +300,10 @@ class StosRolePermissionSeeder extends Seeder
             'Meeting:list',
             'MeetingAttendance:list',
             'CutOff:list',
+            // Tab row + Kebenaran Khas Lulus / Tolak for their own agency
+            'Tender:vendors',
+            'ExceptionTender:list',
+            'ExceptionTender:approve',
             ...$pemilikProjek,
         ];
 
