@@ -14,7 +14,7 @@
 	<div class="d-flex flex-column flex-lg-row justify-content-start align-items-start align-items-lg-center mb-4">
 		<div class="mb-3 mb-lg-0">
 			<h3 class="fw-bold text-dark m-0" style="letter-spacing: -0.5px;">Senarai Tender / Sebutharga</h3>
-			<p class="text-muted small m-0">Tender yang masih dibuka dengan lawatan tapak dan syarikat yang telah membeli dokumen.</p>
+			<p class="text-muted small m-0">Tender yang telah disiarkan, masih dibuka dan mempunyai lawatan tapak.</p>
 		</div>
 	</div>
 
@@ -96,7 +96,7 @@
 							@endphp
 							<tr>
 								<td class="ps-4 text-muted">{{ $tenders->firstItem() + $loop->index }}</td>
-								<td class="fw-semibold">{{ $tender->ref_number ?: $tender->no_tender }}</td>
+								<td class="fw-semibold">{{ $tender->displayNoTender() }}</td>
 								<td>
 									<div>{{ $tender->name }}</div>
 									<div class="text-muted small">{{ $tender->tenderer?->name ?? '-' }}</div>

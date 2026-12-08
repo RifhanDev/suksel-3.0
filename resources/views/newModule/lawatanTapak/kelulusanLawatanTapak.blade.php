@@ -55,7 +55,7 @@
         <div class="tender-ref-label">
             <span class="tender-type-label">{{ App\Tender::$types[$tender->type] ?? 'Tender' }}</span>
             <span class="tender-ref-sep">·</span>
-            <span class="tender-ref-no">{{ $tender->ref_number ?: $tender->no_tender ?: $tender->id }}</span>
+            <span class="tender-ref-no">{{ $tender->displayNoTender() }}</span>
         </div>
         <h2 class="tender-title-main">{{ $tender->name }}</h2>
         <div class="text-muted small mt-1">{{ $tender->tenderer?->name ?? '-' }}</div>
