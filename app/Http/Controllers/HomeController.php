@@ -1064,17 +1064,19 @@ class HomeController extends Controller
 		session()->keep(['company_search']);
 
 		$validator = Validator::make(
-			$request->only('new_email', 'sijil_ssm', 'sijil_ic'),
+			$request->only('new_email', 'sijil_ssm', 'sijil_ic', 'sijil_auth'),
 			[
 				'new_email' => 'required|unique:users,email',
 				'sijil_ssm' => 'required',
-				'sijil_ic'  => 'required'
+				'sijil_ic'  => 'required',
+				'sijil_auth' => 'required'
 			],
 			[
 				'new_email.required'    => 'Alamat Emel Baru diperlukan',
 				'new_email.unique'      => 'Alamat Emel Baru telah digunpakai',
 				'sijil_ssm.required'    => 'Salinan Sijil SSM diperlukan',
-				'sijil_ic.required'     => 'Salinan Kad Pengenalan Pemilik / Pengarah diperlukan'
+				'sijil_ic.required'     => 'Salinan Kad Pengenalan Pemilik / Pengarah diperlukan',
+				'sijil_auth.required'   => 'Surat Kebenaran diperlukan'
 			]
 		);
 

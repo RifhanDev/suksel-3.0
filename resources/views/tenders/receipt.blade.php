@@ -97,7 +97,7 @@
 					<tr>
 						<td class="align-right">1</td>
 						<td>
-							{{ $purchase->tender->ref_number }}<br>
+							{{ $purchase->tender->displayNoTender() }}<br>
 							{{ $purchase->tender->name }}
 						</td>
 						<td>{{ $accountCode }}</td>

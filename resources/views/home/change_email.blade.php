@@ -239,6 +239,12 @@
                     <input type="file" class="form-control" id="sijil_ic" name="sijil_ic" accept="application/pdf" required>
                     <div class="form-text">Format PDF sahaja.</div>
                 </div>
+
+                <div class="mb-3">
+                    <label for="sijil_auth" class="form-label">Surat Kebenaran <span class="text-danger">*</span></label>
+                    <input type="file" class="form-control" id="sijil_auth" name="sijil_auth" accept="application/pdf" required>
+                    <div class="form-text">Format PDF sahaja.</div>
+                </div>
             </div>
 
             <div class="company-card-footer">

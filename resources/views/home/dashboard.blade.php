@@ -223,9 +223,9 @@
                                                         <a href="{{ asset('tenders/' . $tender->id) }}" class="fw-semibold mb-1 d-block" style="font-size:0.85rem;">{{ $tender->name }}</a>
                                                         <div class="d-flex align-items-center gap-2 flex-wrap">
                                                             <span class="text-muted" style="font-size:0.72rem;">{{ optional($tender->tenderer)->name ?? '-' }}</span>
-                                                            @if($tender->ref_number)
+                                                            @if($tender->displayNoTender() !== '-')
                                                                 <span class="text-muted" style="font-size:0.72rem;">·</span>
-                                                                <span class="fw-semibold" style="font-size:0.72rem; color:#374151;">{{ $tender->ref_number }}</span>
+                                                                <span class="fw-semibold" style="font-size:0.72rem; color:#374151;">{{ $tender->displayNoTender() }}</span>
                                                             @endif
                                                         </div>
                                                     </td>
@@ -261,9 +261,9 @@
                                                         <a href="{{ asset('tenders/' . $purchase->tender->id) }}" class="fw-semibold mb-1 d-block" style="font-size:0.85rem;">{{ $purchase->tender->name }}</a>
                                                         <div class="d-flex align-items-center gap-2 flex-wrap">
                                                             <span class="text-muted" style="font-size:0.72rem;">{{ optional($purchase->tender->tenderer)->name ?? '-' }}</span>
-                                                            @if($purchase->tender->ref_number)
+                                                            @if($purchase->tender->displayNoTender() !== '-')
                                                                 <span class="text-muted" style="font-size:0.72rem;">·</span>
-                                                                <span class="fw-semibold" style="font-size:0.72rem; color:#374151;">{{ $purchase->tender->ref_number }}</span>
+                                                                <span class="fw-semibold" style="font-size:0.72rem; color:#374151;">{{ $purchase->tender->displayNoTender() }}</span>
                                                             @endif
                                                         </div>
                                                     </td>
@@ -317,9 +317,9 @@
                                                         <a href="{{ asset('tenders/' . $invite->tender->id) }}" class="fw-semibold mb-1 d-block" style="font-size:0.85rem;">{{ $invite->tender->name }}</a>
                                                         <div class="d-flex align-items-center gap-2 flex-wrap">
                                                             <span class="text-muted" style="font-size:0.72rem;">{{ optional($invite->tender->tenderer)->name ?? '-' }}</span>
-                                                            @if($invite->tender->ref_number)
+                                                            @if($invite->tender->displayNoTender() !== '-')
                                                                 <span class="text-muted" style="font-size:0.72rem;">·</span>
-                                                                <span class="fw-semibold" style="font-size:0.72rem; color:#374151;">{{ $invite->tender->ref_number }}</span>
+                                                                <span class="fw-semibold" style="font-size:0.72rem; color:#374151;">{{ $invite->tender->displayNoTender() }}</span>
                                                             @endif
                                                         </div>
                                                     </td>
@@ -454,9 +454,9 @@
                                                         <a href="{{ $detailUrl }}" class="fw-semibold mb-1 d-block" style="font-size:0.85rem;">{{ $tender->name }}</a>
                                                         <div class="d-flex align-items-center gap-2 flex-wrap">
                                                             <span class="text-muted" style="font-size:0.72rem;">{{ optional($tender->tenderer)->name ?? '-' }}</span>
-                                                            @if($tender->ref_number)
+                                                            @if($tender->displayNoTender() !== '-')
                                                                 <span class="text-muted" style="font-size:0.72rem;">·</span>
-                                                                <span class="fw-semibold" style="font-size:0.72rem; color:#374151;">{{ $tender->ref_number }}</span>
+                                                                <span class="fw-semibold" style="font-size:0.72rem; color:#374151;">{{ $tender->displayNoTender() }}</span>
                                                             @endif
                                                         </div>
                                                     </td>
@@ -512,9 +512,9 @@
                                                         <a href="{{ $invite->url }}" class="fw-semibold mb-1 d-block" style="font-size:0.85rem;">{{ $invite->tender->name }}</a>
                                                         <div class="d-flex align-items-center gap-2 flex-wrap">
                                                             <span class="text-muted" style="font-size:0.72rem;">{{ optional($invite->tender->tenderer)->name ?? '-' }}</span>
-                                                            @if($invite->tender->ref_number)
+                                                            @if($invite->tender->displayNoTender() !== '-')
                                                                 <span class="text-muted" style="font-size:0.72rem;">·</span>
-                                                                <span class="fw-semibold" style="font-size:0.72rem; color:#374151;">{{ $invite->tender->ref_number }}</span>
+                                                                <span class="fw-semibold" style="font-size:0.72rem; color:#374151;">{{ $invite->tender->displayNoTender() }}</span>
                                                             @endif
                                                         </div>
                                                     </td>
