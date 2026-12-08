@@ -31,6 +31,16 @@ class StandardChecklistItemSeeder extends Seeder
                 'is_active'             => true,
                 'sort_order'            => 2,
             ],
+            [
+                'category'              => 'technical',
+                'type'                  => 'borang_atas_talian',
+                'title'                 => 'Skop Kerja (SOW)',
+                'mechanism_default'     => null,
+                'vendor_action_default' => null,
+                'action_url'            => '/skop-kerja',
+                'is_active'             => true,
+                'sort_order'            => 13,
+            ],
 
             [
                 'category'              => 'financial',

@@ -32,6 +32,13 @@
             height: 1.5px; background: #cbd5e1; transform: translateY(-50%);
         }
         #tbl-spesifikasi tbody .spec-last > td:first-child::before { bottom: 50%; }
+        .sow-card-copy, .sow-card-body { transition: opacity 160ms ease, filter 160ms ease; }
+        #sow-card.is-sow-disabled .sow-card-copy,
+        #sow-card.is-sow-disabled .sow-card-body { opacity: 0.48; filter: grayscale(0.35); }
+        #sow-card.is-sow-disabled .sow-card-body { pointer-events: none; user-select: none; }
+        .sow-requirement-toggle { display: inline-flex; align-items: center; gap: 0.55rem; white-space: nowrap; }
+        .sow-requirement-toggle label { margin: 0; color: #334155; font-size: 0.82rem; font-weight: 700; cursor: pointer; }
+        .sow-requirement-toggle input { width: 1.1rem; height: 1.1rem; cursor: pointer; }
         .dokumen-chip-cell { min-width: 140px; max-width: 200px; }
         .file-chip {
             display: inline-flex; align-items: center; gap: 4px;
@@ -134,7 +141,9 @@
         </div>
     </div>
 
-    <div class="content-card mb-4 p-0">
+    <div class="row g-3 align-items-stretch mb-4">
+        <div class="col-12 col-xl-6 d-flex">
+    <div class="content-card h-100 w-100 p-0">
         <div class="content-card-header p-4 pb-3 border-bottom">
             <div class="d-flex align-items-center gap-3">
                 <div class="content-card-icon" style="width:38px;height:38px;">
@@ -270,6 +279,64 @@
             </div>
             <div id="bq-template-file"></div>
             <p class="bq-replacement-note">Petender akan memuat turun templat ini untuk dilengkapkan. Memuat naik dokumen baharu akan menggantikan templat sedia ada.</p>
+        </div>
+    </div>
+
+        </div>
+        <div class="col-12 col-xl-6 d-flex">
+            <div class="content-card h-100 w-100 p-0 is-sow-disabled" id="sow-card">
+                <div class="content-card-header p-4 pb-3 border-bottom">
+                    <div class="d-flex align-items-center justify-content-between gap-3">
+                      <div class="d-flex align-items-center gap-3 sow-card-copy">
+                        <div class="content-card-icon" style="width:38px;height:38px;">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                                <path d="M14 2v6h6M8 13h8M8 17h5"></path>
+                            </svg>
+                        </div>
+                        <div>
+                            <h3 class="content-card-title mb-0" style="font-size:1rem;">Muat Naik Skop Kerja (SOW – Scope of Work)</h3>
+                            <p class="text-muted mb-0" style="font-size:0.78rem;">Petender akan memuat turun, melengkapkan atau menandatangani dokumen ini, kemudian memuat naik semula.</p>
+                        </div>
+                      </div>
+                      <div class="sow-requirement-toggle">
+                          <input type="checkbox" id="sow-required-toggle" aria-describedby="sow-requirement-feedback"
+                              @checked($checklistData['requires_sow'] ?? false)
+                              @disabled(($checklistData['status'] ?? null) === 'submitted')>
+                          <label for="sow-required-toggle">SOW diperlukan</label>
+                      </div>
+                    </div>
+                </div>
+                <div class="content-card-body p-4 bq-upload sow-card-body">
+                    <div class="bq-upload-panel" id="sow-upload-panel" aria-busy="false">
+                        <div class="bq-upload-heading">
+                            <div class="bq-upload-symbol" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 18v-6m-3 3 3-3 3 3"/></svg>
+                            </div>
+                            <div>
+                                <h4 class="bq-upload-title">Seret dan letakkan dokumen SOW di sini</h4>
+                                <p class="bq-upload-help">atau pilih dokumen daripada komputer anda.</p>
+                            </div>
+                            <label for="input-sow-document" class="mb-0 bq-upload-action">
+                                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m-4 4 4-4 4 4M4 16v4h16v-4"/></svg><span id="sow-upload-label">Pilih Dokumen SOW</span>
+                                <input type="file" id="input-sow-document" aria-label="Pilih atau ganti dokumen SOW" aria-describedby="sow-document-rules sow-document-feedback" accept=".pdf,.doc,.docx,.xls,.xlsx">
+                            </label>
+                        </div>
+                    </div>
+                    <div id="sow-document-rules" class="bq-upload-rules">
+                        <span>Format: PDF, Word atau Excel</span>
+                        <span>1 dokumen sahaja, maksimum 20 MB</span>
+                    </div>
+                    <div id="sow-document-feedback" class="small mt-3" role="status" aria-live="polite" aria-atomic="true"></div>
+                    <div class="bq-document-heading">
+                        <h4>Dokumen Skop Kerja (SOW)</h4>
+                        <span id="sow-document-count" class="bq-document-count">0 / 1 dokumen</span>
+                    </div>
+                    <div id="sow-document-file"></div>
+                    <p id="sow-replacement-note" class="bq-replacement-note">Aktifkan pilihan “SOW diperlukan” untuk memasukkan SOW dalam tender. Memuat naik dokumen baharu akan menggantikan SOW sedia ada.</p>
+                    <div id="sow-requirement-feedback" class="small mt-2" role="status" aria-live="polite" aria-atomic="true"></div>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -1176,9 +1243,13 @@ $(function () {
     const fileBase = @json(url('/penyediaan-spesifikasi-tender/' . $tender->uuid . '/fail'));
     const saveUrl = @json(route('penyediaanSpekTender.store', $tender->uuid));
     const submitUrl = @json(route('penyediaanSpekTender.submit', $tender->uuid));
+    const sowRequirementUrl = @json(route('penyediaanSpekTender.updateSowRequirement', $tender->uuid));
+    const sowDownloadBase = @json(url('/penyediaan-spesifikasi-tender/' . $tender->uuid . '/sow'));
+    const sowDeleteBase = @json(url('/penyediaan-spesifikasi-tender/sow'));
     const listUrl = @json(route('pengurusanSpesifikasi'));
     const userId = @json(auth()->id());
     const isSubmitted = @json(($checklistData['status'] ?? null) === 'submitted');
+    let sowRequired = @json((bool) ($checklistData['requires_sow'] ?? false));
     let templateFiles = (@json($checklistData['files'] ?? []))
         .filter(file => ['bq_template', 'bq'].includes(file.file_type || ''));
     templateFiles = templateFiles.filter(file => file.file_type === 'bq_template').slice(-1).concat(
@@ -1186,23 +1257,85 @@ $(function () {
     );
     let templateBusy = false;
     let actionBusy = false;
+    let sowBusy = false;
+    let sowRequirementBusy = false;
+    let sowFiles = (@json($checklistData['files'] ?? []))
+        .filter(file => file.file_type === 'sow')
+        .slice(-1);
 
     function syncTemplateActions() {
-        const locked = isSubmitted || templateBusy || actionBusy;
-        $('#btn-simpan, #btn-hantar').prop('disabled', locked || !templateFiles.length);
-        $('#input-bq-template, #btn-delete-bq-template').prop('disabled', locked);
+        const locked = isSubmitted || templateBusy || sowBusy || sowRequirementBusy || actionBusy;
+        $('#btn-simpan').prop('disabled', locked || !templateFiles.length);
+        $('#btn-hantar').prop('disabled', locked || !templateFiles.length || (sowRequired && !sowFiles.length));
+        $('#input-bq-template, #btn-delete-bq-template').prop('disabled', isSubmitted || templateBusy || sowBusy || sowRequirementBusy || actionBusy);
+        $('#input-sow-document, #btn-delete-sow-document').prop('disabled', isSubmitted || !sowRequired || sowBusy || sowRequirementBusy || templateBusy || actionBusy);
+        $('#sow-required-toggle').prop('disabled', isSubmitted || templateBusy || sowBusy || sowRequirementBusy || actionBusy);
+        $('#sow-card').toggleClass('is-sow-disabled', !sowRequired);
+        $('#sow-card').attr('aria-disabled', sowRequired ? 'false' : 'true');
+
+        if (!isSubmitted && !sowRequired) {
+            $('#sow-document-feedback').removeClass('text-success text-danger').addClass('text-muted')
+                .text('SOW tidak diperlukan. Aktifkan pilihan di atas untuk memuat naik dokumen SOW.');
+            $('#sow-replacement-note').text('SOW tidak akan dimasukkan dalam tender selagi pilihan “SOW diperlukan” tidak diaktifkan.');
+        } else if (!isSubmitted && !sowFiles.length && !sowBusy) {
+            $('#sow-document-feedback').removeClass('text-muted text-success').addClass('text-danger')
+                .text('SOW diperlukan. Muat naik dokumen ini sebelum menghantar.');
+            $('#sow-replacement-note').text('SOW mesti dimuat naik sebelum spesifikasi tender dihantar. Memuat naik dokumen baharu akan menggantikan SOW sedia ada.');
+        } else {
+            $('#sow-document-feedback').removeClass('text-muted');
+            $('#sow-replacement-note').text('Memuat naik dokumen baharu akan menggantikan SOW sedia ada.');
+        }
     }
 
-    function canProceedWithTemplate() {
-        if (isSubmitted || templateBusy || actionBusy) return false;
+    function canProceedWithTemplate(requireSow = false) {
+        if (isSubmitted || templateBusy || sowBusy || sowRequirementBusy || actionBusy) return false;
         if (!templateFiles.length) {
             $('#bq-template-feedback').removeClass('text-success').addClass('text-danger')
                 .text('Muat naik templat BQ sebelum menyimpan atau menghantar.');
             syncTemplateActions();
             return false;
         }
+        if (requireSow && sowRequired && !sowFiles.length) {
+            $('#sow-document-feedback').removeClass('text-muted text-success').addClass('text-danger')
+                .text('SOW diperlukan. Muat naik dokumen ini sebelum menghantar.');
+            syncTemplateActions();
+            return false;
+        }
         return true;
     }
+
+    $('#sow-required-toggle').on('change', async function () {
+        const previousValue = sowRequired;
+        const requestedValue = this.checked;
+        sowRequired = requestedValue;
+        sowRequirementBusy = true;
+        $('#sow-requirement-feedback').removeClass('text-danger text-success').addClass('text-muted').text('Menyimpan pilihan SOW...');
+        syncTemplateActions();
+
+        try {
+            const response = await fetch(sowRequirementUrl, {
+                method: 'PUT',
+                headers: {
+                    'Accept': 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content') || $('meta[name="_token"]').attr('content') || ''
+                },
+                body: JSON.stringify({requires_sow: requestedValue})
+            });
+            const result = await response.json().catch(() => null);
+            if (!response.ok || !result?.success) throw new Error(result?.message || 'Gagal menyimpan pilihan SOW.');
+            sowRequired = Boolean(result.requires_sow);
+            $('#sow-required-toggle').prop('checked', sowRequired);
+            $('#sow-requirement-feedback').removeClass('text-muted text-danger').addClass('text-success').text(result.message || 'Pilihan SOW berjaya disimpan.');
+        } catch (error) {
+            sowRequired = previousValue;
+            $('#sow-required-toggle').prop('checked', previousValue);
+            $('#sow-requirement-feedback').removeClass('text-muted text-success').addClass('text-danger').text(error.message || 'Gagal menyimpan pilihan SOW.');
+        } finally {
+            sowRequirementBusy = false;
+            syncTemplateActions();
+        }
+    });
     const templateDialog = Swal.mixin({
         buttonsStyling: false,
         heightAuto: false,
@@ -1219,6 +1352,30 @@ $(function () {
 
     function escapeHtml(value) {
         return $('<div>').text(value || '').html();
+    }
+
+    function renderSow() {
+        const $container = $('#sow-document-file').empty();
+        $('#sow-document-count').text(sowFiles.length ? '1 / 1 dokumen' : '0 / 1 dokumen');
+        $('#sow-upload-label').text(sowFiles.length ? 'Ganti Dokumen SOW' : 'Pilih Dokumen SOW');
+        if (!sowFiles.length) {
+            $container.html('<p class="bq-upload-empty">Tiada dokumen SOW dimuat naik.</p>');
+            return;
+        }
+        const file = sowFiles[sowFiles.length - 1];
+        const size = file.size ? (file.size / 1024 / 1024).toFixed(2) + ' MB' : '';
+        const uploaded = file.created_at ? new Date(file.created_at).toLocaleString('ms-MY') : '';
+        const href = sowDownloadBase + '/' + encodeURIComponent(file.uuid);
+        $container.html(
+            '<div class="bq-upload-file">' +
+                '<span class="bq-file-symbol" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg></span>' +
+                '<div class="bq-file-info"><a class="bq-file-name" target="_blank" rel="noopener" href="' + href + '">' + escapeHtml(file.original_name) + '</a>' +
+                '<div class="bq-file-meta"><span>' + escapeHtml(size) + '</span><span>' + escapeHtml(uploaded) + '</span></div></div>' +
+                '<div class="bq-file-actions"><a class="btn btn-sm btn-outline-secondary" download href="' + href + '">Muat Turun</a>' +
+                '<button type="button" class="btn btn-sm btn-outline-danger" id="btn-delete-sow-document">Padam</button></div>' +
+            '</div>'
+        );
+        $('#btn-delete-sow-document').prop('disabled', isSubmitted || !sowRequired || sowBusy || sowRequirementBusy || actionBusy);
     }
 
     function renderTemplate() {
@@ -1246,6 +1403,7 @@ $(function () {
     }
 
     renderTemplate();
+    renderSow();
     if (isSubmitted) {
         $('#input-bq-template, #btn-simpan, #btn-hantar').prop('disabled', true);
         $('#bq-template-upload-label').text('Templat telah dihantar');
@@ -1258,7 +1416,7 @@ $(function () {
             return;
         }
         const file = files && files[0];
-        if (!file || isSubmitted || templateBusy || actionBusy) return;
+        if (!file || isSubmitted || templateBusy || sowBusy || sowRequirementBusy || actionBusy) return;
         $('#bq-template-feedback').removeClass('text-danger text-success');
         if (!/\.(pdf|docx?|xlsx?)$/i.test(file.name)) {
             $('#bq-template-feedback').addClass('text-danger').text('Format fail tidak dibenarkan. Pilih PDF, Word atau Excel.');
@@ -1273,6 +1431,7 @@ $(function () {
         formData.append('file_type', 'bq_template');
         formData.append('user_id', userId || '');
         templateBusy = true;
+        syncTemplateActions();
         $('#bq-upload-panel').attr('aria-busy', 'true');
         $('#btn-delete-bq-template, #btn-simpan, #btn-hantar').prop('disabled', true);
         const $input = $('#input-bq-template').prop('disabled', true);
@@ -1325,11 +1484,120 @@ $(function () {
         this.value = '';
     });
 
+    function uploadSow(files) {
+        if (files && files.length > 1) {
+            $('#sow-document-feedback').removeClass('text-success').addClass('text-danger').text('Hanya satu dokumen dibenarkan. Sila pilih satu dokumen SOW.');
+            return;
+        }
+        const file = files && files[0];
+        if (!file || isSubmitted || !sowRequired || templateBusy || sowBusy || sowRequirementBusy || actionBusy) return;
+        $('#sow-document-feedback').removeClass('text-danger text-success');
+        if (!/\.(pdf|docx?|xlsx?)$/i.test(file.name)) {
+            $('#sow-document-feedback').addClass('text-danger').text('Format fail tidak dibenarkan. Pilih PDF, Word atau Excel.');
+            return;
+        }
+        if (file.size > 20 * 1024 * 1024) {
+            $('#sow-document-feedback').addClass('text-danger').text('Saiz fail melebihi had 20 MB.');
+            return;
+        }
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('file_type', 'sow');
+        formData.append('user_id', userId || '');
+        sowBusy = true;
+        syncTemplateActions();
+        $('#sow-upload-panel').attr('aria-busy', 'true');
+        $('#input-sow-document, #btn-delete-sow-document').prop('disabled', true);
+        $('#sow-upload-label').text('Memuat naik...');
+        $('#sow-document-feedback').text('Sedang memuat naik...');
+        fetch(uploadUrl, {
+            method: 'POST',
+            body: formData,
+            headers: {
+                'Accept': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content') || $('meta[name="_token"]').attr('content') || ''
+            }
+        }).then(async response => {
+            const payload = await response.json().catch(() => null);
+            if (!response.ok || !payload?.success) {
+                const validationErrors = Object.values(payload?.errors || {}).flat().filter(message => typeof message === 'string');
+                throw new Error(validationErrors.length ? [...new Set(validationErrors)].join(' ') : payload?.message || 'Gagal memuat naik dokumen SOW.');
+            }
+            sowFiles = [payload.data];
+            renderSow();
+            $('#sow-document-feedback').removeClass('text-danger').addClass('text-success').text('Dokumen SOW berjaya dimuat naik.');
+        }).catch(error => {
+            $('#sow-document-feedback').removeClass('text-success').addClass('text-danger').text(error.message || 'Gagal memuat naik dokumen SOW.');
+        }).finally(() => {
+            sowBusy = false;
+            $('#input-sow-document').prop('disabled', isSubmitted);
+            $('#sow-upload-panel').attr('aria-busy', 'false');
+            renderSow();
+            syncTemplateActions();
+        });
+    }
+
+    $('#input-sow-document').on('change', function () {
+        uploadSow(this.files);
+        this.value = '';
+    });
+
+    let sowDragDepth = 0;
+    $('#sow-upload-panel').on('dragenter dragover', function (event) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (isSubmitted || !sowRequired || templateBusy || sowBusy || sowRequirementBusy || actionBusy) return;
+        if (event.type === 'dragenter') sowDragDepth++;
+        $(this).addClass('is-dragging');
+    }).on('dragleave', function (event) {
+        event.preventDefault();
+        sowDragDepth = Math.max(0, sowDragDepth - 1);
+        if (!sowDragDepth) $(this).removeClass('is-dragging');
+    }).on('drop', function (event) {
+        event.preventDefault();
+        event.stopPropagation();
+        sowDragDepth = 0;
+        $(this).removeClass('is-dragging');
+        if (!isSubmitted && sowRequired && !templateBusy && !sowBusy && !sowRequirementBusy && !actionBusy) uploadSow(event.originalEvent.dataTransfer.files);
+    });
+
+    $('#sow-document-file').on('click', '#btn-delete-sow-document', async function () {
+        const file = sowFiles[sowFiles.length - 1];
+        if (!file || isSubmitted || !sowRequired || templateBusy || sowBusy || sowRequirementBusy || actionBusy) return;
+        sowBusy = true;
+        syncTemplateActions();
+        try {
+            const confirmation = await templateDialog.fire({
+                title: 'Padam Dokumen SOW?',
+                text: 'Dokumen "' + file.original_name + '" akan dipadam. Tindakan ini tidak boleh dibatalkan.',
+                icon: 'warning', showCancelButton: true, confirmButtonText: 'Ya, Padam', cancelButtonText: 'Batal',
+                reverseButtons: true, focusCancel: true, heightAuto: false, scrollbarPadding: false
+            });
+            if (!confirmation.isConfirmed) return;
+            $('#sow-document-feedback').removeClass('text-danger text-success').text('Sedang memadam dokumen SOW...');
+            const response = await fetch(sowDeleteBase + '/' + encodeURIComponent(file.uuid), {
+                method: 'DELETE',
+                headers: {'Accept': 'application/json', 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')}
+            });
+            const result = await response.json();
+            if (!response.ok || !result.success) throw new Error(result.message || 'Gagal memadam dokumen SOW.');
+            sowFiles = [];
+            renderSow();
+            $('#sow-document-feedback').removeClass('text-danger').addClass('text-success').text('Dokumen SOW berjaya dipadam.');
+        } catch (error) {
+            $('#sow-document-feedback').removeClass('text-success').addClass('text-danger').text(error.message || 'Gagal memadam dokumen SOW.');
+        } finally {
+            sowBusy = false;
+            syncTemplateActions();
+        }
+    });
+
     let dragDepth = 0;
     $('#bq-upload-panel').on('dragenter dragover', function (event) {
         event.preventDefault();
         event.stopPropagation();
-        if (isSubmitted || templateBusy || actionBusy) return;
+        if (isSubmitted || templateBusy || sowBusy || sowRequirementBusy || actionBusy) return;
         if (event.type === 'dragenter') dragDepth++;
         $(this).addClass('is-dragging');
     }).on('dragleave', function (event) {
@@ -1341,11 +1609,11 @@ $(function () {
         event.stopPropagation();
         dragDepth = 0;
         $(this).removeClass('is-dragging');
-        if (!isSubmitted && !templateBusy && !actionBusy) uploadTemplate(event.originalEvent.dataTransfer.files);
+        if (!isSubmitted && !templateBusy && !sowBusy && !sowRequirementBusy && !actionBusy) uploadTemplate(event.originalEvent.dataTransfer.files);
     });
     $('#bq-template-file').on('click', '#btn-delete-bq-template', async function () {
         const file = templateFiles[templateFiles.length - 1];
-        if (!file || isSubmitted || templateBusy || actionBusy) return;
+        if (!file || isSubmitted || templateBusy || sowBusy || sowRequirementBusy || actionBusy) return;
         templateBusy = true;
         $('#input-bq-template, #btn-delete-bq-template, #btn-simpan, #btn-hantar').prop('disabled', true);
         try {
@@ -1418,8 +1686,11 @@ $(function () {
     });
 
     $('#btn-hantar').on('click', function () {
-        if (!canProceedWithTemplate()) return;
-        if (!window.confirm('Hantar templat BQ ini?')) return;
+        if (!canProceedWithTemplate(true)) return;
+        const confirmationMessage = sowRequired
+            ? 'Hantar dokumen BQ dan SOW ini?'
+            : 'Hantar dokumen BQ ini tanpa SOW?';
+        if (!window.confirm(confirmationMessage)) return;
         actionBusy = true;
         syncTemplateActions();
         const button = $(this).text('Menghantar...');

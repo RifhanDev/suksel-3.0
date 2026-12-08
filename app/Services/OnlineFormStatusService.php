@@ -11,9 +11,11 @@ use App\Models\TenderKerjaDalamTangan;
 use App\Models\TenderPengalamanKerja;
 use App\Models\TenderPrestasiKerja;
 use App\Models\TenderVendorOnlineFormStatus;
+use App\Models\TenderVendorDokumenResponse;
 use App\Support\OnlineFormRegistry;
 use App\Tender;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\DB;
 
 class OnlineFormStatusService
 {
@@ -84,6 +86,7 @@ class OnlineFormStatusService
                 },
                 TenderKakitanganTeknikal::query()->where('tender_uuid', $tender->uuid)->first()
             ),
+            'skop_kerja' => $this->sowAdminStatus($tender),
             default => $this->formatStatus('draft'),
         };
     }
@@ -93,6 +96,10 @@ class OnlineFormStatusService
      */
     public function vendorStatus(Tender $tender, int $vendorId, string $formKey): array
     {
+        if ($formKey === 'skop_kerja') {
+            return $this->sowVendorStatus($tender, $vendorId);
+        }
+
         $record = TenderVendorOnlineFormStatus::query()
             ->where('tender_id', $tender->id)
             ->where('vendor_id', $vendorId)
@@ -206,8 +213,71 @@ class OnlineFormStatusService
                     ->where('tender_uuid', $tender->uuid)
                     ->where('vendor_id', $vendorId)
                     ->exists(),
+            'skop_kerja' => TenderVendorDokumenResponse::query()
+                ->where('tender_id', $tender->id)
+                ->where('vendor_id', $vendorId)
+                ->where('response_type', 'sow')
+                ->where('status', 'submitted')
+                ->exists(),
             default => false,
         };
+    }
+
+    protected function sowAdminStatus(Tender $tender): array
+    {
+        $document = DB::table('technical_checklist_items as tci')
+            ->join('technical_checklist_headers as tch', 'tch.id', '=', 'tci.technical_checklist_header_id')
+            ->join('standard_checklist_items as sci', 'sci.id', '=', 'tci.standard_item_id')
+            ->leftJoin('technical_specification_documents as tsd', 'tsd.id', '=', 'tci.specification_document_id')
+            ->where('tch.tender_id', $tender->id)
+            ->where('sci.action_url', '/skop-kerja')
+            ->select('tsd.status', 'tsd.total_score')
+            ->first();
+
+        $summary = $document?->total_score !== null
+            ? 'Jumlah skor: ' . rtrim(rtrim(number_format((float) $document->total_score, 2), '0'), '.')
+            : null;
+
+        return $this->fromRecordStatus($document?->status, fn () => $summary, $document);
+    }
+
+    protected function sowVendorStatus(Tender $tender, int $vendorId): array
+    {
+        $checklistItem = DB::table('technical_checklist_items as tci')
+            ->join('technical_checklist_headers as tch', 'tch.id', '=', 'tci.technical_checklist_header_id')
+            ->join('standard_checklist_items as sci', 'sci.id', '=', 'tci.standard_item_id')
+            ->where('tch.tender_id', $tender->id)
+            ->where('sci.action_url', '/skop-kerja')
+            ->select('tci.uuid', 'tci.specification_document_id')
+            ->first();
+
+        if (!$checklistItem?->specification_document_id) {
+            return $this->formatStatus('draft');
+        }
+
+        $detailUuids = DB::table('technical_specification_items as tsi')
+            ->join('technical_specification_details as tsd', 'tsd.technical_specification_item_id', '=', 'tsi.id')
+            ->where('tsi.technical_specification_document_id', $checklistItem->specification_document_id)
+            ->pluck('tsd.uuid')
+            ->all();
+        $response = TenderVendorDokumenResponse::query()
+            ->where('tender_id', $tender->id)
+            ->where('vendor_id', $vendorId)
+            ->where('checklist_item_uuid', $checklistItem->uuid)
+            ->where('response_type', 'sow')
+            ->first();
+        $answers = $response?->payload['details'] ?? [];
+        $answeredCount = collect($detailUuids)->filter(function ($uuid) use ($answers) {
+            return in_array($answers[$uuid]['pematuhan'] ?? null, ['yes', 'no'], true);
+        })->count();
+        $complete = $detailUuids !== [] && $answeredCount === count($detailUuids);
+        $status = $response?->status === 'submitted' && $complete ? 'submitted' : ($answeredCount > 0 ? 'in_progress' : 'draft');
+        $formatted = $this->formatStatus($status);
+        $formatted['summary'] = $detailUuids
+            ? "{$answeredCount} daripada " . count($detailUuids) . ' butiran dijawab'
+            : null;
+
+        return $formatted;
     }
 
     /**

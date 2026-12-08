@@ -202,6 +202,50 @@ class TenderDokumenContentBuilder
         ];
     }
 
+    /** Build a vendor-facing SOW download and upload entry. */
+    public function buildForSowDocument(SpesifikasiKerjaHeader $header, SpesifikasiKerjaFile $sow): array
+    {
+        $hash = sha1('suksel-sow-document:' . $header->uuid);
+        $variant = dechex((hexdec($hash[16]) & 0x3) | 0x8);
+        $itemUuid = substr($hash, 0, 8) . '-' . substr($hash, 8, 4) . '-5' . substr($hash, 13, 3)
+            . '-' . $variant . substr($hash, 17, 3) . '-' . substr($hash, 20, 12);
+
+        return [
+            'uuid' => $itemUuid,
+            'title' => 'Skop Kerja (SOW)',
+            'nama' => 'Skop Kerja (SOW)',
+            'section' => 'spesifikasi_kerja',
+            'source_type' => 'sow_document',
+            'mechanism' => null,
+            'vendor_action' => 'download_upload',
+            'action' => 'download_upload',
+            'tindakan' => 'Muat Turun & Muat Naik SOW',
+            'badge_class' => VendorActionLabel::badgeClass('Muat Turun dan Muat Naik'),
+            'source' => 'sow_document',
+            'status' => $header->status ?? 'draft',
+            'admin_content' => [
+                'type' => 'files',
+                'document_title' => 'Dokumen Skop Kerja (SOW)',
+                'note' => 'Petender perlu memuat turun dokumen ini, melengkapkan atau menandatanganinya, kemudian memuat naik semula.',
+                'vendor_upload_label' => 'Muat Naik SOW yang Lengkap / Ditandatangani',
+                'files' => [[
+                    'uuid' => $sow->uuid,
+                    'name' => $sow->original_name,
+                    'url' => route('tenderDokumen.spesifikasiKerjaFile', [
+                        'tender' => $this->tender->id,
+                        'fileUuid' => $sow->uuid,
+                    ]),
+                    'mime_type' => $sow->mime_type,
+                    'size' => (int) $sow->size,
+                ]],
+                'form' => null,
+                'sow_document_mode' => true,
+                'document_uuid' => $sow->uuid,
+                'header_uuid' => $header->uuid,
+            ],
+        ];
+    }
+
     /**
      * @return array<string, mixed>
      */

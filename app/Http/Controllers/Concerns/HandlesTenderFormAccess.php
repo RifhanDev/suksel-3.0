@@ -139,14 +139,14 @@ trait HandlesTenderFormAccess
         return request()->boolean('modal');
     }
 
-    protected function ensureFormEditable(): void
+    protected function ensureFormEditable(Tender|LegacyTender|null $tender = null): void
     {
         if ($this->isFormViewOnly()) {
             abort(403, 'Borang ini dalam mod paparan sahaja dan tidak boleh diedit.');
         }
 
         if ($this->isVendorFormMode() && $this->vendorId()) {
-            $routeTender = request()->route('tender');
+            $routeTender = $tender ?? request()->route('tender');
             $resolved = null;
             if ($routeTender instanceof \App\Tender || $routeTender instanceof Tender) {
                 $resolved = \App\Tender::query()->find($routeTender->id);

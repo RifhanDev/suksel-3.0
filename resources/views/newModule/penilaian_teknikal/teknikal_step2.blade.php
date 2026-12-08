@@ -10,6 +10,38 @@
         min-height: 2.5rem;
         white-space: pre-wrap;
     }
+
+    .sow-evaluation-line {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.65rem;
+    }
+
+    .sow-evaluation-number {
+        display: inline-flex;
+        flex: 0 0 38px;
+        align-items: center;
+        justify-content: center;
+        min-height: 26px;
+        padding: 0.2rem 0.35rem;
+        border-radius: 0.45rem;
+        background: #eef2f7;
+        color: #475569;
+        font-size: 0.72rem;
+        font-weight: 700;
+        text-align: center;
+        white-space: nowrap;
+    }
+
+    .sow-evaluation-item-number {
+        background: #e2e8f0;
+        color: #1e293b;
+    }
+
+    .sow-evaluation-item-title {
+        color: #1e293b;
+        font-weight: 700;
+    }
 </style>
 <!-- Inner tabs for step 2 -->
 <ul class="nav segmented-tabs mb-3" role="tablist">
@@ -282,7 +314,7 @@
                 <div class="table-responsive">
                     <table class="table table-bordered table-slate align-middle">
                         <thead class="table-primary">
-                            <tr>
+                            <tr id="spesifikasiRollupHeaderRow">
                                 <th>Bil</th>
                                 <th>Skor Automatik</th>
                                 <th>Skor Manual</th>
@@ -317,7 +349,7 @@
                     </div>
                     <div>
                         <h5 class="modal-title fw-bold text-dark mb-0" id="modalSenaraiSpesifikasiTeknikalLabel" style="font-size: 1.05rem; letter-spacing: -0.2px;">Senarai Spesifikasi Teknikal</h5>
-                        <p class="text-muted mb-0" style="font-size: 0.78rem;">Nilai pematuhan spesifikasi bagi setiap item, berdasarkan cadangan petender.</p>
+                        <p class="text-muted mb-0" id="modalSenaraiSpesifikasiTeknikalDescription" style="font-size: 0.78rem;">Nilai pematuhan spesifikasi bagi setiap item, berdasarkan cadangan petender.</p>
                     </div>
                 </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
@@ -326,7 +358,7 @@
                 <div class="table-responsive">
                     <table class="table table-bordered table-slate align-middle">
                         <thead class="table-primary">
-                            <tr>
+                            <tr id="spesifikasiDetailHeaderRow">
                                 <th style="min-width: 260px;">Item / Spesifikasi</th>
                                 <th style="width: 110px;">Kekerapan</th>
                                 <th style="width: 110px;">Unit Ukuran</th>
@@ -430,6 +462,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const detailTbody = document.getElementById('spesifikasiDetailTbody');
 
     let activeItemUuid = null;
+    let activeItemIsSow = false;
     let activeDetailVendorId = null;
     let pendingDetailVendorId = null;
     let reopenRollupAfterDetail = false;
@@ -530,13 +563,24 @@ document.addEventListener('DOMContentLoaded', function() {
         saveBtn.textContent = hasExisting ? 'Kemaskini' : 'Simpan';
     }
 
-    function renderSpesifikasiRollup(rows) {
+    function configureSpesifikasiRollup(isSow) {
+        activeItemIsSow = isSow === true;
+        const headerRow = document.getElementById('spesifikasiRollupHeaderRow');
+        if (headerRow) {
+            headerRow.innerHTML = activeItemIsSow
+                ? '<th>Bil</th><th>Skor Automatik</th><th>Jumlah Skor</th><th>Tindakan</th>'
+                : '<th>Bil</th><th>Skor Automatik</th><th>Skor Manual</th><th>Jumlah Skor</th><th>Tindakan</th>';
+        }
+    }
+
+    function renderSpesifikasiRollup(rows, isSow) {
+        configureSpesifikasiRollup(isSow);
         rollupTbody.innerHTML = '';
 
         if (!rows.length) {
             const tr = document.createElement('tr');
             const td = document.createElement('td');
-            td.colSpan = 5;
+            td.colSpan = activeItemIsSow ? 4 : 5;
             td.className = 'text-center text-muted py-3';
             td.textContent = 'Tiada pembekal disenarai pendek untuk tender ini.';
             tr.appendChild(td);
@@ -578,7 +622,11 @@ document.addEventListener('DOMContentLoaded', function() {
             if (row.evaluator_name) note.setAttribute('data-evaluator', row.evaluator_name);
             tdTindakan.appendChild(note);
 
-            tr.append(tdBil, tdAuto, tdManual, tdJumlah, tdTindakan);
+            if (activeItemIsSow) {
+                tr.append(tdBil, tdAuto, tdJumlah, tdTindakan);
+            } else {
+                tr.append(tdBil, tdAuto, tdManual, tdJumlah, tdTindakan);
+            }
             rollupTbody.appendChild(tr);
         });
 
@@ -619,7 +667,7 @@ document.addEventListener('DOMContentLoaded', function() {
             $.ajax({ url: SPESIFIKASI_ROLLUP_URL_TEMPLATE.replace('__ITEM__', activeItemUuid), method: 'GET', cache: false })
         ).done(function(lockRes, rollupRes) {
             EvaluationSession.setItemLocks(activeItemUuid, (lockRes[0].data && lockRes[0].data.locks) || []);
-            renderSpesifikasiRollup(rollupRes[0].rows || []);
+            renderSpesifikasiRollup(rollupRes[0].rows || [], rollupRes[0].is_sow === true);
             updateStep2ItemBadge(activeItemUuid, rollupRes[0].item_status);
         });
     }
@@ -628,11 +676,12 @@ document.addEventListener('DOMContentLoaded', function() {
         activeItemUuid = itemUuid;
         const tajukEl = document.getElementById('modalPenilaianSpesifikasiTajuk');
         if (tajukEl) tajukEl.textContent = itemTitle;
+        configureSpesifikasiRollup(false);
         rollupTbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-3">Memuatkan...</td></tr>';
 
         $.get(SPESIFIKASI_ROLLUP_URL_TEMPLATE.replace('__ITEM__', itemUuid))
             .done(function(data) {
-                renderSpesifikasiRollup(data.rows || []);
+                renderSpesifikasiRollup(data.rows || [], data.is_sow === true);
             })
             .fail(function() {
                 rollupTbody.innerHTML = '<tr><td colspan="5" class="text-center text-danger py-3">Ralat memuatkan senarai pembekal.</td></tr>';
@@ -723,6 +772,10 @@ document.addEventListener('DOMContentLoaded', function() {
                     if ((row.input_value || '') === opt[0]) option.selected = true;
                     input.appendChild(option);
                 });
+                if (row.sow_vendor_answer) {
+                    input.disabled = true;
+                    input.title = 'Jawapan ini dihantar oleh petender dan tidak boleh diubah semasa penilaian.';
+                }
             } else {
                 input = document.createElement('input');
                 input.type = 'text';
@@ -798,13 +851,47 @@ document.addEventListener('DOMContentLoaded', function() {
         return [tdAuto, tdManual];
     }
 
-    function renderSpesifikasiDetail(rows) {
+    function configureSpesifikasiDetailMode(isSow) {
+        const title = document.getElementById('modalSenaraiSpesifikasiTeknikalLabel');
+        const description = document.getElementById('modalSenaraiSpesifikasiTeknikalDescription');
+        const header = document.getElementById('spesifikasiDetailHeaderRow');
+
+        if (isSow) {
+            if (title) title.textContent = 'Penilaian Skop Kerja (SOW)';
+            if (description) description.textContent = 'Semak jawapan dan cadangan petender, kemudian catat penilaian bagi setiap butiran.';
+            if (header) {
+                header.innerHTML = '<th style="min-width:260px;">Skop Kerja / Butiran</th>' +
+                    '<th style="width:150px;">Jawapan Petender</th>' +
+                    '<th style="min-width:240px;">Cadangan Petender</th>' +
+                    '<th style="width:140px;">Skor Automatik</th>' +
+                    '<th style="min-width:220px;">Catatan</th>';
+            }
+            return;
+        }
+
+        if (title) title.textContent = 'Senarai Spesifikasi Teknikal';
+        if (description) description.textContent = 'Nilai pematuhan spesifikasi bagi setiap item, berdasarkan cadangan petender.';
+        if (header) {
+            header.innerHTML = '<th style="min-width:260px;">Item / Spesifikasi</th>' +
+                '<th style="width:110px;">Kekerapan</th>' +
+                '<th style="width:110px;">Unit Ukuran</th>' +
+                '<th style="min-width:260px;">Cadangan Petender</th>' +
+                '<th style="width:150px;">Skor Automatik</th>' +
+                '<th style="width:160px;">Skor Manual</th>' +
+                '<th style="min-width:220px;">Catatan</th>';
+        }
+    }
+
+    function renderSpesifikasiDetail(rows, isSow) {
+        configureSpesifikasiDetailMode(isSow);
         detailTbody.innerHTML = '';
+        let sowItemNumber = 0;
+        let sowDetailNumber = 0;
 
         if (!rows.length) {
             const tr = document.createElement('tr');
             const td = document.createElement('td');
-            td.colSpan = 7;
+            td.colSpan = isSow ? 5 : 7;
             td.className = 'text-center text-muted py-3';
             td.textContent = 'Tiada spesifikasi untuk item ini.';
             tr.appendChild(td);
@@ -819,6 +906,24 @@ document.addEventListener('DOMContentLoaded', function() {
                 tr.className = 'table-light fw-bold';
                 const tdTitle = document.createElement('td');
                 tdTitle.className = 'text-start';
+                if (isSow) {
+                    sowItemNumber++;
+                    sowDetailNumber = 0;
+                    const line = document.createElement('div');
+                    line.className = 'sow-evaluation-line';
+                    const number = document.createElement('span');
+                    number.className = 'sow-evaluation-number sow-evaluation-item-number';
+                    number.textContent = String(sowItemNumber);
+                    const title = document.createElement('span');
+                    title.className = 'sow-evaluation-item-title';
+                    title.textContent = row.title || '-';
+                    line.append(number, title);
+                    tdTitle.appendChild(line);
+                    tr.append(tdTitle);
+                    for (let i = 0; i < 4; i++) tr.appendChild(document.createElement('td'));
+                    detailTbody.appendChild(tr);
+                    return;
+                }
                 tdTitle.textContent = row.title || '-';
                 const tdQty = document.createElement('td');
                 tdQty.className = 'text-center';
@@ -837,7 +942,55 @@ document.addEventListener('DOMContentLoaded', function() {
 
             const tdDesc = document.createElement('td');
             tdDesc.className = 'text-start ps-4';
+
+            if (isSow) {
+                sowDetailNumber++;
+                const line = document.createElement('div');
+                line.className = 'sow-evaluation-line';
+                const number = document.createElement('span');
+                number.className = 'sow-evaluation-number';
+                number.textContent = sowItemNumber + '.' + sowDetailNumber;
+                const description = document.createElement('span');
+                description.textContent = row.description || '-';
+                line.append(number, description);
+                tdDesc.appendChild(line);
+
+                const tdAnswer = document.createElement('td');
+                tdAnswer.className = 'text-center';
+                const answerBadge = document.createElement('span');
+                const answer = row.input_value === 'yes' ? 'Ya' : (row.input_value === 'no' ? 'Tidak' : '-');
+                answerBadge.className = answer === 'Ya'
+                    ? 'badge-status badge-status-success'
+                    : (answer === 'Tidak' ? 'badge-status badge-status-danger' : 'badge-status badge-status-warning');
+                answerBadge.textContent = answer;
+                tdAnswer.appendChild(answerBadge);
+
+                const tdCadangan = document.createElement('td');
+                tdCadangan.className = 'text-start';
+                tdCadangan.textContent = row.vendor_cadangan || '-';
+                tdCadangan.style.whiteSpace = 'pre-wrap';
+
+                const tdAuto = document.createElement('td');
+                tdAuto.className = 'text-center fw-semibold';
+                tdAuto.textContent = row.skor_automatik !== null && row.skor_automatik !== undefined
+                    ? String(row.skor_automatik)
+                    : '-';
+
+                const tdCatatan = document.createElement('td');
+                const catatanInput = document.createElement('textarea');
+                catatanInput.rows = 2;
+                catatanInput.className = 'form-control form-control-sm spesifikasi-catatan';
+                catatanInput.placeholder = 'Catatan penilai';
+                catatanInput.value = row.catatan || '';
+                tdCatatan.appendChild(catatanInput);
+
+                tr.append(tdDesc, tdAnswer, tdCadangan, tdAuto, tdCatatan);
+                detailTbody.appendChild(tr);
+                return;
+            }
+
             tdDesc.textContent = row.description || '-';
+
             const tdQty = document.createElement('td');
             tdQty.className = 'text-center text-muted';
             tdQty.textContent = '-';
@@ -863,6 +1016,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     function openSpesifikasiDetail(itemUuid, vendorId) {
         activeDetailVendorId = vendorId;
+        configureSpesifikasiDetailMode(false);
         detailTbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-3">Memuatkan...</td></tr>';
 
         bootstrap.Modal.getOrCreateInstance(modalDetail).show();
@@ -870,7 +1024,7 @@ document.addEventListener('DOMContentLoaded', function() {
         $.get(SPESIFIKASI_DETAIL_URL_TEMPLATE.replace('__ITEM__', itemUuid).replace('__VENDOR__', vendorId))
             .done(function(data) {
                 const rows = data.rows || [];
-                renderSpesifikasiDetail(rows);
+                renderSpesifikasiDetail(rows, data.is_sow === true);
 
                 // Any detail row with a saved value means Kemaskini instead of Simpan.
                 const hasExisting = rows.some(function(row) {
@@ -1089,8 +1243,12 @@ document.addEventListener('DOMContentLoaded', function() {
                     if (btn) {
                         const rowEl = btn.closest('tr');
                         rowEl.children[1].textContent = res.rollup.skor_automatik;
-                        rowEl.children[2].textContent = res.rollup.skor_manual;
-                        rowEl.children[3].textContent = res.rollup.jumlah_skor;
+                        if (activeItemIsSow) {
+                            rowEl.children[2].textContent = res.rollup.jumlah_skor;
+                        } else {
+                            rowEl.children[2].textContent = res.rollup.skor_manual;
+                            rowEl.children[3].textContent = res.rollup.jumlah_skor;
+                        }
                         btn.textContent = res.rollup.is_complete ? 'Papar' : 'Menilai';
                     }
                 }

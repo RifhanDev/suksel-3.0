@@ -433,8 +433,8 @@ class JawatankuasaPembukaController extends Controller
     }
 
     /**
-     * Semakan Jadual Harga & Kuantiti replaces technical compliance only for
-     * non-eBidding tenders under the Kerja category.
+     * Kerja document review (BQ and SOW) replaces technical compliance only
+     * for non-eBidding tenders under the Kerja category.
      */
     protected function usesJadualHargaKuantitiReview(Tender $tender): bool
     {
@@ -468,8 +468,12 @@ class JawatankuasaPembukaController extends Controller
         $technicalItems = collect($checklistItems)
             ->filter(function (array $item) use ($isJadualHargaKuantitiReview) {
                 if ($isJadualHargaKuantitiReview) {
-                    return ($item['source_type'] ?? '') === 'bq_template'
+                    $isBqTemplate = ($item['source_type'] ?? '') === 'bq_template'
                         && ! empty($item['admin_content']['bq_template_mode']);
+                    $isSowDocument = ($item['source_type'] ?? '') === 'sow_document'
+                        && ! empty($item['admin_content']['sow_document_mode']);
+
+                    return $isBqTemplate || $isSowDocument;
                 }
 
                 return in_array($item['source'] ?? $item['section'] ?? '', ['technical', 'spesifikasi_kerja'], true);

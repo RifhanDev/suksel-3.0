@@ -249,6 +249,11 @@ class VendorTenderSubmissionService
             if (OnlineFormRegistry::isOptionalForVendorSubmission($formKey)) {
                 return true;
             }
+            if ($formKey === 'skop_kerja') {
+                // SOW completion is bound to this checklist row's vendor response,
+                // so a stale tender-level online-form status cannot satisfy a new item.
+                return ($item['vendor_content']['status'] ?? 'draft') === 'submitted';
+            }
         }
 
         return ($item['vendor_status'] ?? 'draft') === 'submitted';

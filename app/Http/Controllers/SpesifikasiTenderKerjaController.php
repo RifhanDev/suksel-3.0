@@ -39,6 +39,7 @@ class SpesifikasiTenderKerjaController extends Controller
             ->select('tenders.*', 'k.name as kategori_perolehan_name')
             ->where('tenders.uuid', $tenderUuid)
             ->firstOrFail();
+        abort_unless((int) $tender->kategori_perolehan_id === 3, 404);
 
         $header = SpesifikasiKerjaHeader::where('tender_id', $tender->id)
             ->with(['items.files', 'items.specs.files', 'files'])
@@ -67,6 +68,38 @@ class SpesifikasiTenderKerjaController extends Controller
         return $response;
     }
 
+    /** Save whether this tender requires a SOW document. */
+    public function updateSowRequirement(Request $request, string $tenderUuid)
+    {
+        $this->ensureAccess();
+        $validated = $request->validate([
+            'requires_sow' => ['required', 'boolean'],
+        ]);
+
+        $tender = Tender::where('uuid', $tenderUuid)->firstOrFail();
+        abort_unless((int) $tender->kategori_perolehan_id === 3, 404);
+
+        $header = SpesifikasiKerjaHeader::firstOrCreate(
+            ['tender_id' => $tender->id],
+            [
+                'uuid' => (string) Str::uuid(),
+                'status' => 'draft',
+                'created_by' => auth()->id(),
+            ]
+        );
+        abort_if($header->status === 'submitted', 422, 'Spesifikasi tender yang telah dihantar tidak boleh diubah.');
+
+        $header->requires_sow = (bool) $validated['requires_sow'];
+        $header->updated_by = auth()->id();
+        $header->save();
+
+        return response()->json([
+            'success' => true,
+            'requires_sow' => $header->requires_sow,
+            'message' => 'Keperluan SOW berjaya disimpan.',
+        ]);
+    }
+
     private function saveLocalTemplate(string $tenderUuid, bool $submit)
     {
         $this->ensureAccess();
@@ -88,6 +121,21 @@ class SpesifikasiTenderKerjaController extends Controller
                     'file' => 'Templat BQ tidak dijumpai pada storan SUKSel. Sila muat naik dokumen sebelum meneruskan.',
                 ]);
             }
+
+            if ($submit && $header->requires_sow) {
+                $sow = $header->files()
+                    ->whereNull('spesifikasi_kerja_item_id')
+                    ->where('file_type', 'sow')
+                    ->latest('id')
+                    ->first();
+
+                if (! $sow || ! \App\Support\AttachmentStorage::exists((string) $sow->path)) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'sow' => 'Muat naik dokumen SOW yang masih tersedia sebelum menghantar spesifikasi tender.',
+                    ]);
+                }
+            }
+
             $header->status = $submit ? 'submitted' : 'draft';
             $header->updated_by = auth()->id();
             if ($submit) {
@@ -126,9 +174,14 @@ class SpesifikasiTenderKerjaController extends Controller
             return response()->json(['success' => false, 'message' => $message, 'errors' => ['file' => [$message]]], 422);
         }
 
+        $requestedFileType = (string) $request->input('file_type', 'support');
+        $fileRules = $requestedFileType === 'sow'
+            ? ['required', 'file', 'max:20480', 'mimes:pdf,doc,docx,xls,xlsx']
+            : \App\Support\AllowedAttachment::rules(maxKb: 20480);
+
         $request->validate([
-            'file' => \App\Support\AllowedAttachment::rules(maxKb: 20480),
-            'file_type' => ['nullable', 'string', 'in:support,bq,bq_template'],
+            'file' => $fileRules,
+            'file_type' => ['nullable', 'string', 'in:support,bq,bq_template,sow'],
             'checklist_item_uuid' => ['nullable', 'string'],
             'spesifikasi_kerja_item_uuid' => ['nullable', 'string'],
         ], [
@@ -152,11 +205,18 @@ class SpesifikasiTenderKerjaController extends Controller
         );
 
         $fileType = $request->input('file_type') ?: 'support';
-        if ($fileType === 'bq_template' && $header->status === 'submitted') {
-            return response()->json(['success' => false, 'message' => 'Templat yang telah dihantar tidak boleh diganti.'], 422);
+        if (in_array($fileType, ['bq_template', 'sow'], true) && $header->status === 'submitted') {
+            $documentName = $fileType === 'sow' ? 'SOW' : 'Templat BQ';
+            return response()->json(['success' => false, 'message' => $documentName . ' yang telah dihantar tidak boleh diganti.'], 422);
+        }
+        if ($fileType === 'sow' && ! $header->requires_sow) {
+            return response()->json(['success' => false, 'message' => 'Aktifkan keperluan SOW sebelum memuat naik dokumen.'], 422);
         }
 
         $itemUuid = $request->input('checklist_item_uuid') ?: $request->input('spesifikasi_kerja_item_uuid');
+        if ($fileType === 'sow' && ! empty($itemUuid)) {
+            abort(422, 'Dokumen SOW mesti dimuat naik pada peringkat tender.');
+        }
         $item = null;
         if (!empty($itemUuid)) {
             $item = SpesifikasiKerjaItem::where('spesifikasi_kerja_header_id', $header->id)
@@ -191,10 +251,10 @@ class SpesifikasiTenderKerjaController extends Controller
             throw $e;
         }
 
-        if ($fileType === 'bq_template') {
+        if (in_array($fileType, ['bq_template', 'sow'], true)) {
             $previousTemplates = $header->files()
                 ->whereNull('spesifikasi_kerja_item_id')
-                ->where('file_type', 'bq_template')
+                ->where('file_type', $fileType)
                 ->where('id', '!=', $file->id)
                 ->get();
             foreach ($previousTemplates as $previous) {
@@ -205,7 +265,10 @@ class SpesifikasiTenderKerjaController extends Controller
             }
         }
 
-        $downloadUrl = route('penyediaanSpekTender.downloadFile', [
+        $downloadRoute = $fileType === 'sow'
+            ? 'penyediaanSpekTender.downloadSowFile'
+            : 'penyediaanSpekTender.downloadFile';
+        $downloadUrl = route($downloadRoute, [
             'tenderUuid' => $tender->uuid,
             'fileUuid' => $file->uuid,
         ]);
@@ -228,6 +291,48 @@ class SpesifikasiTenderKerjaController extends Controller
                 'created_at' => $file->created_at?->toISOString(),
             ],
         ], 200);
+    }
+
+    /** Open only the SOW document belonging to this Kerja tender. */
+    public function downloadSowFile(string $tenderUuid, string $fileUuid)
+    {
+        $tender = Tender::query()->where('uuid', $tenderUuid)->firstOrFail();
+        abort_unless((int) $tender->kategori_perolehan_id === 3, 404);
+
+        $file = SpesifikasiKerjaFile::query()
+            ->where('uuid', $fileUuid)
+            ->where('file_type', 'sow')
+            ->whereNull('spesifikasi_kerja_item_id')
+            ->whereHas('header', fn ($query) => $query->where('tender_id', $tender->id))
+            ->firstOrFail();
+
+        return $this->downloadFile($tenderUuid, $file->uuid);
+    }
+
+    /** Delete only a draft SOW; do not let this endpoint target BQ or support files. */
+    public function deleteSowFile(string $fileUuid)
+    {
+        $this->ensureAccess();
+
+        $file = SpesifikasiKerjaFile::query()
+            ->where('uuid', $fileUuid)
+            ->where('file_type', 'sow')
+            ->whereNull('spesifikasi_kerja_item_id')
+            ->whereHas('header', fn ($query) => $query->whereHas('tender', fn ($tenderQuery) => $tenderQuery->where('kategori_perolehan_id', 3)))
+            ->firstOrFail();
+
+        $header = $file->header;
+        $tender = Tender::query()->find($header?->tender_id);
+        $this->assertOwnAgency($tender);
+        abort_if($header?->status === 'submitted', 422, 'SOW yang telah dihantar tidak boleh dipadam.');
+        abort_unless($header?->requires_sow, 422, 'Aktifkan keperluan SOW sebelum memadam dokumen.');
+
+        if ($file->path && \App\Support\AttachmentStorage::exists($file->path)) {
+            \App\Support\AttachmentStorage::delete($file->path);
+        }
+        $file->delete();
+
+        return response()->json(['success' => true, 'message' => 'Dokumen SOW berjaya dipadam.']);
     }
 
     /**
@@ -288,6 +393,7 @@ class SpesifikasiTenderKerjaController extends Controller
             'uuid' => $header->uuid,
             'tender_uuid' => $tender->uuid,
             'status' => $header->status,
+            'requires_sow' => (bool) $header->requires_sow,
             'submitted_at' => optional($header->submitted_at)->toIso8601String(),
             'items' => $header->items->map(function ($item) use ($tender) {
                 return [
@@ -337,7 +443,7 @@ class SpesifikasiTenderKerjaController extends Controller
             })->values()->all(),
             'files' => $header->files
                 ->filter(fn ($file) => $file->spesifikasi_kerja_item_id === null)
-                ->filter(fn ($file) => in_array($file->file_type, ['bq_template', 'bq', 'support'], true))
+                ->filter(fn ($file) => in_array($file->file_type, ['bq_template', 'bq', 'support', 'sow'], true))
                 ->map(fn ($f) => [
                     'uuid' => $f->uuid,
                     'file_type' => $f->file_type,

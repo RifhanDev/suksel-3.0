@@ -90,6 +90,7 @@ use App\Http\Controllers\StandardChecklistItemController;
 use App\Http\Controllers\TechnicalSpecificationController;
 use App\Http\Controllers\KerjaDalamTanganController;
 use App\Http\Controllers\PengalamanKerjaController;
+use App\Http\Controllers\SkopKerjaController;
 use App\Http\Controllers\KakitanganTeknikalController;
 use App\Http\Controllers\FinancialChecklistController;
 use App\Http\Controllers\SpecificationPricingController;
@@ -580,6 +581,8 @@ Route::middleware(['auth'])->group(function () {
 	Route::post('/spesifikasi-teknikal/{uuid}/lengkap', [TechnicalSpecificationController::class, 'complete'])->name('spesifikasiTeknikal.complete');
 	Route::delete('/spesifikasi-teknikal/{uuid}', [TechnicalSpecificationController::class, 'destroy'])->name('spesifikasiTeknikal.destroy');
 	Route::get('/senarai-teknikal/{tenderUuid}/pengalaman-kerja', [PengalamanKerjaController::class, 'create'])->name('senaraiTeknikal.pengalamanKerja.tender');
+	Route::get('/senarai-teknikal/{tenderUuid}/skop-kerja', [SkopKerjaController::class, 'create'])->name('senaraiTeknikal.skopKerja.tender');
+	Route::post('/senarai-teknikal/{tenderUuid}/skop-kerja', [SkopKerjaController::class, 'store'])->name('senaraiTeknikal.skopKerja.store');
 	Route::post('/senarai-teknikal/{tenderUuid}/pengalaman-kerja', [PengalamanKerjaController::class, 'store'])->name('senaraiTeknikal.pengalamanKerja.store');
 
 	//check blade location///
@@ -639,9 +642,12 @@ Route::middleware(['auth'])->group(function () {
 	Route::get('/penyediaan-spesifikasi-tender/{tenderUuid}', [SpesifikasiTenderKerjaController::class, 'index'])->name('penyediaanSpekTender');
 	Route::post('/penyediaan-spesifikasi-tender/{tenderUuid}', [SpesifikasiTenderKerjaController::class, 'store'])->name('penyediaanSpekTender.store');
 	Route::post('/penyediaan-spesifikasi-tender/{tenderUuid}/hantar', [SpesifikasiTenderKerjaController::class, 'submit'])->name('penyediaanSpekTender.submit');
+	Route::put('/penyediaan-spesifikasi-tender/{tenderUuid}/keperluan-sow', [SpesifikasiTenderKerjaController::class, 'updateSowRequirement'])->name('penyediaanSpekTender.updateSowRequirement');
 	Route::post('/penyediaan-spesifikasi-tender/{tenderUuid}/fail', [SpesifikasiTenderKerjaController::class, 'uploadFile'])->name('penyediaanSpekTender.uploadFile');
 	Route::get('/penyediaan-spesifikasi-tender/{tenderUuid}/fail/{fileUuid}', [SpesifikasiTenderKerjaController::class, 'downloadFile'])->name('penyediaanSpekTender.downloadFile');
 	Route::delete('/penyediaan-spesifikasi-tender/fail/{fileUuid}', [SpesifikasiTenderKerjaController::class, 'deleteFile'])->name('penyediaanSpekTender.deleteFile');
+	Route::get('/penyediaan-spesifikasi-tender/{tenderUuid}/sow/{fileUuid}', [SpesifikasiTenderKerjaController::class, 'downloadSowFile'])->name('penyediaanSpekTender.downloadSowFile');
+	Route::delete('/penyediaan-spesifikasi-tender/sow/{fileUuid}', [SpesifikasiTenderKerjaController::class, 'deleteSowFile'])->name('penyediaanSpekTender.deleteSowFile');
 
 	// Senarai Kewangan Kerja
 	Route::get('/senarai-kewangan-kerja/{tenderUuid}', [SenaraiKewanganKerjaController::class, 'index'])->name('senaraiKewanganKerja');

@@ -555,6 +555,11 @@ class VendorTenderDokumenController extends Controller
             ->whereHas('header', fn ($q) => $q->where('tender_id', $tender->id))
             ->firstOrFail();
 
+        if ($file->file_type === 'sow') {
+            abort_unless((int) ($tender->kategori_perolehan_id ?? 0) === 3, 404);
+            abort_unless($file->spesifikasi_kerja_item_id === null, 404);
+        }
+
         $path = ltrim(str_replace('\\', '/', (string) $file->path), '/');
         $stored = \App\Support\AttachmentStorage::responseOrNull($path, (string) $file->original_name, $file->mime_type);
         if ($stored) {

@@ -27,6 +27,7 @@ class TenderDokumenFormRoutes
             '/pengalaman-kerja' => route('senaraiTeknikal.pengalamanKerja.tender', ['tenderUuid' => $uuid], false),
             '/kakitangan-teknikal' => route('senaraiTeknikal.kakitanganTeknikal.tender', ['tenderUuid' => $uuid], false),
             '/kerja-dalam-tangan' => route('senaraiTeknikal.kerjaDalamTangan', ['tenderUuid' => $uuid], false),
+            '/skop-kerja' => route('senaraiTeknikal.skopKerja.tender', ['tenderUuid' => $uuid], false),
             '/profil-petender' => route('profilPetender', ['tenderUuid' => $uuid], false),
             default => null,
         };

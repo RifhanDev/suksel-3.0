@@ -13,6 +13,7 @@ class SpesifikasiKerjaHeader extends Model
         'uuid',
         'tender_id',
         'status',
+        'requires_sow',
         'submitted_at',
         'submitted_by',
         'created_by',
@@ -20,6 +21,7 @@ class SpesifikasiKerjaHeader extends Model
     ];
 
     protected $casts = [
+        'requires_sow' => 'boolean',
         'submitted_at' => 'datetime',
     ];
 

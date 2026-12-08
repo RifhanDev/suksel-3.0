@@ -4,11 +4,13 @@ namespace App\Services;
 
 use App\Models\TenderVendorDokumenFile;
 use App\Models\TenderVendorDokumenResponse;
+use App\Models\TechnicalChecklistItem;
 use App\Tender;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -84,6 +86,9 @@ class VendorDokumenResponseService
                 'specification' => $response?->response_type === 'specification'
                     ? $this->normalizeSpecificationPayload($response->payload)
                     : ['item_prices' => [], 'details' => []],
+                'sow' => $response?->response_type === 'sow'
+                    ? (is_array($response->payload['details'] ?? null) ? $response->payload['details'] : [])
+                    : [],
                 'files' => $itemFiles->map(function (TenderVendorDokumenFile $file) {
                     $ext = strtolower(pathinfo($file->original_name ?? '', PATHINFO_EXTENSION));
                     $mime = $file->mime_type ?? '';
@@ -502,6 +507,27 @@ class VendorDokumenResponseService
     {
         if ($fileCount > 0) {
             return 'submitted';
+        }
+
+        if ($response?->response_type === 'sow') {
+            $documentId = TechnicalChecklistItem::query()
+                ->where('uuid', $response->checklist_item_uuid)
+                ->value('specification_document_id');
+            $allowed = $documentId
+                ? DB::table('technical_specification_items as tsi')
+                    ->join('technical_specification_details as tsd', 'tsd.technical_specification_item_id', '=', 'tsi.id')
+                    ->where('tsi.technical_specification_document_id', $documentId)
+                    ->pluck('tsd.uuid')
+                    ->all()
+                : [];
+            $answers = $response->payload['details'] ?? [];
+            $answered = collect($allowed)->filter(fn ($uuid) => in_array($answers[$uuid]['pematuhan'] ?? null, ['yes', 'no'], true))->count();
+
+            if ($response->status === 'submitted' && $allowed !== [] && $answered === count($allowed)) {
+                return 'submitted';
+            }
+
+            return $answered > 0 ? 'in_progress' : 'draft';
         }
 
         if ($response?->response_type === 'specification') {

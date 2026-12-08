@@ -140,10 +140,13 @@
                     <thead class="table-primary">
                         <tr>
                             <th style="width: 10%;">Bil.</th>
-                            <th style="width: 30%;">Rujukan Petender</th>
-                            <th style="width: 20%;">BQ / Jadual Harga</th>
-                            <th style="width: 20%;">Harga Tawaran (RM)</th>
-                            <th style="width: 20%;">Status</th>
+                            <th style="width: 24%;">Rujukan Petender</th>
+                            <th style="width: {{ ($hasSow ?? false) ? '16%' : '22%' }};">BQ / Jadual Harga</th>
+                            @if ($hasSow ?? false)
+                                <th style="width: 16%;">Skop Kerja (SOW)</th>
+                            @endif
+                            <th style="width: {{ ($hasSow ?? false) ? '17%' : '22%' }};">Harga Tawaran (RM)</th>
+                            <th style="width: {{ ($hasSow ?? false) ? '17%' : '22%' }};">Status</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -168,6 +171,23 @@
                                         <span class="text-muted">-</span>
                                     @endif
                                 </td>
+                                @if ($hasSow ?? false)
+                                    <td>
+                                        @if (!empty($row['sow_files']))
+                                            <div class="d-flex flex-column align-items-start gap-1 mt-1">
+                                                @foreach ($row['sow_files'] as $sowFile)
+                                                    <a href="{{ $sowFile['url'] }}" target="_blank" rel="noopener noreferrer"
+                                                        class="small text-primary text-decoration-none d-inline-flex align-items-center gap-1">
+                                                        <i class="bi bi-file-earmark-text"></i>
+                                                        {{ $sowFile['name'] ?: 'Lihat SOW' }}
+                                                    </a>
+                                                @endforeach
+                                            </div>
+                                        @else
+                                            <span class="text-muted">-</span>
+                                        @endif
+                                    </td>
+                                @endif
                                 <td class="text-end">{{ $row['harga'] !== null ? number_format($row['harga'], 2) : '-' }}</td>
                                 <td class="text-center">
                                     <select class="form-select status-petender" name="status_petender_{{ $row['vendor_id'] }}" data-vendor-id="{{ $row['vendor_id'] }}" aria-label="Status" @disabled($readOnly ?? false)>
@@ -179,7 +199,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="5" class="text-center text-muted py-4">Tiada pembekal disenarai pendek untuk tender ini.</td>
+                                <td colspan="{{ ($hasSow ?? false) ? 6 : 5 }}" class="text-center text-muted py-4">Tiada pembekal disenarai pendek untuk tender ini.</td>
                             </tr>
                         @endforelse
                     </tbody>

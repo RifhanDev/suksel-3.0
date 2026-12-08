@@ -69,7 +69,7 @@ class TenderDokumenPresenter
                 if ($vendorId && ! empty($item['uuid']) && isset($vendorResponses[$item['uuid']])) {
                     $item['vendor_content'] = $vendorResponses[$item['uuid']];
                 } else {
-                    $item['vendor_content'] = ['key_in' => null, 'specification' => [], 'files' => [], 'status' => 'draft'];
+                    $item['vendor_content'] = ['key_in' => null, 'specification' => [], 'sow' => [], 'files' => [], 'status' => 'draft'];
                 }
 
                 if (($item['action'] ?? '') === 'view_specification' && ! empty($item['uuid'])) {
@@ -192,6 +192,16 @@ class TenderDokumenPresenter
 
             if ($template) {
                 $spesifikasi[] = $this->contentBuilder->buildForBqTemplate($header, $template);
+            }
+
+            $sow = $header->files
+                ->whereNull('spesifikasi_kerja_item_id')
+                ->where('file_type', 'sow')
+                ->sortByDesc('created_at')
+                ->first();
+
+            if ($header->requires_sow && $sow) {
+                $spesifikasi[] = $this->contentBuilder->buildForSowDocument($header, $sow);
             }
 
             // eBidding still needs item UUIDs and line prices to build its bid rows.

@@ -283,7 +283,7 @@
 		<div class="progress-wrapper mb-4">
 			<div class="progress-step active" id="step-nav-1" onclick="goToStep(1)">
 				<div class="step-number">1</div>
-				<div class="step-label text-uppercase">{{ ($isKerjaBqReview ?? false) ? 'Semakan Jadual Harga & Kuantiti' : 'Peringkat Pematuhan Teknikal' }}</div>
+				<div class="step-label text-uppercase">{{ ($isKerjaBqReview ?? false) ? 'Semakan Dokumen BQ & SOW' : 'Peringkat Pematuhan Teknikal' }}</div>
 			</div>
 			<div class="progress-step" id="step-nav-2" onclick="goToStep(2)">
 				<div class="step-number">2</div>
@@ -296,7 +296,7 @@
 		</div>
 
 		{{-- ===================================================
-		     STEP 1: Pematuhan Teknikal / Jadual Harga & Kuantiti
+			 STEP 1: Pematuhan Teknikal / Dokumen BQ & SOW
 		=================================================== --}}
 		<div id="step-content-1" class="step-content-item">
 			<div class="d-flex align-items-center gap-3 mb-4 pb-3 border-bottom">
@@ -308,10 +308,10 @@
 					</svg>
 				</div>
 				<div>
-					<h4 class="fw-bold text-dark mb-1" style="font-size: 1.05rem; letter-spacing: -0.2px;">{{ ($isKerjaBqReview ?? false) ? 'Semakan Jadual Harga & Kuantiti' : 'Pematuhan Cadangan Teknikal' }}</h4>
+					<h4 class="fw-bold text-dark mb-1" style="font-size: 1.05rem; letter-spacing: -0.2px;">{{ ($isKerjaBqReview ?? false) ? 'Semakan Dokumen BQ & SOW' : 'Pematuhan Cadangan Teknikal' }}</h4>
 					<p class="text-muted mb-0" style="font-size: 0.78rem;">
 						{{ ($isKerjaBqReview ?? false)
-							? 'Sila semak dokumen Jadual Harga & Kuantiti yang dikemukakan oleh setiap petender.'
+							? 'Sila semak dokumen BQ dan Skop Kerja (SOW) yang dikemukakan oleh setiap petender.'
 							: 'Sila semak dan sahkan pematuhan teknikal bagi setiap pembekal.' }}
 					</p>
 				</div>
@@ -369,7 +369,7 @@
 					@empty
 						<tr>
 							<td colspan="5" class="text-center text-muted py-4">
-								{{ ($isKerjaBqReview ?? false) ? 'Tiada Jadual Harga & Kuantiti untuk tender ini.' : 'Tiada dokumen teknikal untuk tender ini.' }}
+								{{ ($isKerjaBqReview ?? false) ? 'Tiada dokumen BQ atau SOW untuk tender ini.' : 'Tiada dokumen teknikal untuk tender ini.' }}
 							</td>
 						</tr>
 					@endforelse

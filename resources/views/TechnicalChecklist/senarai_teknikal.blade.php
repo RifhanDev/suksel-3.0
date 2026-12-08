@@ -965,8 +965,20 @@
                 return normalizeActionSlug(fallbackSlug);
             }
 
-            function buildBorangAtasTalianActionCell(routeUrl) {
-                return '<span class="text-muted small">—</span>';
+            function buildBorangAtasTalianActionCell(routeUrl, slug) {
+                if (normalizeActionSlug(slug) !== 'skop-kerja' || !routeUrl) {
+                    return '<span class="text-muted small">—</span>';
+                }
+
+                var $link = $('<a>', {
+                    href: routeUrl,
+                    title: 'Buka Borang Skop Kerja (SOW)',
+                    'aria-label': 'Buka Borang Skop Kerja (SOW)',
+                }).addClass('btn btn-sm btn-warning d-inline-flex align-items-center justify-content-center p-1')
+                    .css({ width: '30px', height: '30px' })
+                    .html('<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>');
+
+                return $link[0].outerHTML;
             }
 
             function collectItems() {
@@ -1024,7 +1036,9 @@
                         score:                       parseFloat($tr.find('.skema-input').val()) || 0,
                         sort_order:                  idx,
                         standard_item_uuid:          $tr.data('standard-item-uuid') || null,
-                        specification_document_uuid: $tr.find('input[name="specification_document_uuid[]"]').val() || null,
+                        specification_document_uuid: $tr.find('input[name="specification_document_uuid[]"]').val()
+                            || $tr.attr('data-specification-document-uuid')
+                            || null,
                         penghantaran_fizikal:         PHYSICAL_SUBMISSION_ENABLED && $tr.find('.physical-submission-check').prop('checked') === true,
                     });
                     idx++;
@@ -1108,7 +1122,8 @@
                         $row = buildBorangAtasTalianRow(
                             item.title || '',
                             getLatestStandardActionSlug(item.standard_item_uuid || null, item.vendor_action || ''),
-                            item.standard_item_uuid || null
+                            item.standard_item_uuid || null,
+                            item.specification_document_uuid || null
                         );
                         $row.find('.skema-input').val(item.score || 0);
                         $row.find('.physical-submission-check').prop('checked', !!item.penghantaran_fizikal);
@@ -1340,27 +1355,36 @@
                 });
             });
 
-            function buildBorangAtasTalianRow(tajuk, slug, standardItemUuid) {
+            function buildBorangAtasTalianRow(tajuk, slug, standardItemUuid, specificationDocumentUuid) {
                 var normalizedSlug = normalizeActionSlug(slug);
+                var isSowChecklistItem = normalizedSlug === 'skop-kerja';
                 var routeUrl = normalizedSlug ? '/senarai-teknikal/' + CURRENT_TENDER_UUID + '/' + normalizedSlug : '';
                 var stdAttr  = standardItemUuid ? ' data-standard-item-uuid="' + $('<span>').text(standardItemUuid).html() + '"' : '';
+                var specificationAttr = specificationDocumentUuid
+                    ? ' data-specification-document-uuid="' + $('<span>').text(specificationDocumentUuid).html() + '"'
+                    : '';
                 var $row = $(
-                    '<tr data-source-type="borang_atas_talian" data-action-url-slug="' + $('<span>').text(normalizedSlug).html() + '"' + stdAttr + '>' +
+                    '<tr data-source-type="borang_atas_talian" data-action-url-slug="' + $('<span>').text(normalizedSlug).html() + '"' + stdAttr + specificationAttr + '>' +
                     '<td class="text-center"><input type="checkbox" name="row_check_teknikal[]" class="form-check-input row-check-teknikal"></td>' +
                     '<td><span class="small fw-semibold">' + $('<span>').text(tajuk).html() + '</span></td>' +
                     '<td class="text-center"><span class="small fw-semibold text-muted">Borang Atas Talian</span></td>' +
                     '<td class="text-center small">Kunci Masuk</td>' +
                     '<td class="text-center">' +
-                        '<input type="number" name="skema[]" class="form-control form-control-sm text-center skema-input fw-semibold" value="0" min="0" style="max-width:90px;margin:0 auto;">' +
+                        '<input type="number" name="skema[]" class="form-control form-control-sm text-center skema-input fw-semibold" value="0" min="0"' +
+                        (isSowChecklistItem ? ' disabled aria-label="Skema ditetapkan melalui borang skop kerja" title="Skema ditetapkan melalui borang skop kerja"' : '') +
+                        ' style="max-width:90px;margin:0 auto;">' +
                     '</td>' +
                     '<td class="text-center"><span class="badge-status badge-status-warning">Draf</span></td>' +
                     '<td class="text-center text-muted small">—</td>' +
-                    '<td class="text-center">' + buildBorangAtasTalianActionCell(routeUrl) + '</td>' +
+                    '<td class="text-center">' + buildBorangAtasTalianActionCell(routeUrl, normalizedSlug) + '</td>' +
                     physicalSubmissionCell(false, false) +
                     '</tr>'
                 );
                 if (standardItemUuid) {
                     $row.data('standard-item-uuid', standardItemUuid);
+                }
+                if (specificationDocumentUuid) {
+                    $row.data('specification-document-uuid', specificationDocumentUuid);
                 }
                 return $row;
             }

@@ -14,6 +14,7 @@ use App\Models\TechnicalChecklistItem;
 use App\Models\TenderTeknikalKerjaLampiran;
 use App\Models\TenderTeknikalPematuhanEvaluation;
 use App\Models\TenderVendorDokumenFile;
+use App\Models\TenderVendorDokumenResponse;
 use App\Services\OnlineFormStatusService;
 use App\Services\StosBackendClient;
 use App\Services\TeknikalEvaluationService;
@@ -469,7 +470,8 @@ class PenilaianTeknikalController extends Controller
                     $mechanism = ChecklistMechanism::PETENDER_MUAT_NAIK;
                     $vendorAction = 'muat_naik';
                 }
-                $isSpesifikasi = $item->source_type === ChecklistMechanism::SOURCE_SPECIFICATION;
+                $isSpesifikasi = $item->source_type === ChecklistMechanism::SOURCE_SPECIFICATION
+                    || ($this->isSowChecklistItem($item) && !empty($item->specification_document_id));
                 $isItemLevelScored = in_array($mechanism, [
                     ChecklistMechanism::BORANG_ATAS_TALIAN,
                     ChecklistMechanism::PETENDER_MUAT_NAIK,
@@ -506,6 +508,13 @@ class PenilaianTeknikalController extends Controller
             ->values();
     }
 
+    private function isSowChecklistItem(TechnicalChecklistItem $item): bool
+    {
+        $title = strtolower((string) ($item->title ?? ''));
+
+        return str_contains($title, 'skop kerja') && str_contains($title, 'sow');
+    }
+
     /** Resolves an item-level checklist item (Borang/Muat Naik) scoped to this tender. */
     private function resolveBorangChecklistItem(Tender $tender, string $uuid): TechnicalChecklistItem
     {
@@ -534,6 +543,7 @@ class PenilaianTeknikalController extends Controller
         return match ($item->vendor_action) {
             'pengalaman-kerja'   => 'pengalaman_kerja',
             'kerja-dalam-tangan' => 'kerja_dalam_tangan',
+            '/skop-kerja', 'skop-kerja' => 'skop_kerja',
             default              => null,
         };
     }
@@ -553,6 +563,7 @@ class PenilaianTeknikalController extends Controller
             'pengalaman-kerja'    => route('tenderDokumen.pengalamanKerjaReview', ['tender' => $tender->id]),
             'kerja-dalam-tangan'  => route('tenderDokumen.kerjaDalamTanganReview', ['tender' => $tender->id]),
             'kakitangan-teknikal' => route('kakitanganTeknikal', ['tenderUuid' => $tender->uuid]),
+            '/skop-kerja', 'skop-kerja' => route('senaraiTeknikal.skopKerja.tender', ['tenderUuid' => $tender->uuid]),
             default               => null,
         };
     }
@@ -720,9 +731,14 @@ class PenilaianTeknikalController extends Controller
         }
 
         $data = $result['body']['data'] ?? [];
+        $checklistItem = TechnicalChecklistItem::query()
+            ->where('uuid', $checklistItemUuid)
+            ->whereHas('header', fn ($query) => $query->where('tender_id', $tender->id))
+            ->first();
 
         return response()->json([
             'rows' => $this->sortVendorRowsByHargaTawaran($tender, $data['rows'] ?? []),
+            'is_sow' => $checklistItem ? $this->isSowChecklistItem($checklistItem) : false,
             'item_status' => $this->presentStatusPenilaian(
                 (int) ($data['completed_count'] ?? 0),
                 (int) ($data['total_vendors'] ?? 0)
@@ -750,15 +766,42 @@ class PenilaianTeknikalController extends Controller
             ->responsesByItemUuid($tender, $vendorId)[$checklistItemUuid]['specification']['details']
             ?? [];
 
-        $rows = collect($result['body']['data']['rows'] ?? [])->map(function (array $row) use ($vendorCadangan) {
+        $sowItem = TechnicalChecklistItem::query()
+            ->where('uuid', $checklistItemUuid)
+            ->whereNotNull('specification_document_id')
+            ->whereHas('header', fn ($query) => $query->where('tender_id', $tender->id))
+            ->first();
+        $isSow = $sowItem && $this->isSowChecklistItem($sowItem);
+        $sowResponse = $isSow
+            ? TenderVendorDokumenResponse::query()
+                ->where('tender_id', $tender->id)
+                ->where('vendor_id', $vendorId)
+                ->where('checklist_item_uuid', $checklistItemUuid)
+                ->where('response_type', 'sow')
+                ->first()
+            : null;
+        $sowAnswers = $sowResponse?->payload['details'] ?? [];
+
+        $rows = collect($result['body']['data']['rows'] ?? [])->map(function (array $row) use ($vendorCadangan, $sowAnswers, $isSow) {
             if (($row['kind'] ?? '') === 'detail') {
                 $row['vendor_cadangan'] = $vendorCadangan[$row['detail_uuid']]['cadangan'] ?? null;
+                if ($isSow) {
+                    $answer = $sowAnswers[$row['detail_uuid']]['pematuhan'] ?? null;
+                    $row['input_value'] = $answer;
+                    $row['vendor_cadangan'] = $sowAnswers[$row['detail_uuid']]['cadangan'] ?? null;
+                    $row['sow_vendor_answer'] = true;
+                    $row['skor_automatik'] = match ($answer) {
+                        'yes' => (float) ($row['max_score'] ?? 0),
+                        'no' => 0.0,
+                        default => null,
+                    };
+                }
             }
 
             return $row;
         })->all();
 
-        return response()->json(['rows' => $rows]);
+        return response()->json(['rows' => $rows, 'is_sow' => (bool) $isSow]);
     }
 
     public function simpanSpesifikasi(Request $request): JsonResponse
@@ -774,6 +817,30 @@ class PenilaianTeknikalController extends Controller
             'rows.*.catatan'             => 'nullable|string|max:2000',
         ]);
 
+        $rows = $request->input('rows', []);
+        $sowItem = TechnicalChecklistItem::query()
+            ->with('header')
+            ->where('uuid', $request->input('checklist_item_uuid'))
+            ->whereNotNull('specification_document_id')
+            ->first();
+        if ($sowItem && $this->isSowChecklistItem($sowItem)) {
+            $sowResponse = TenderVendorDokumenResponse::query()
+                ->where('tender_id', $sowItem->header->tender_id)
+                ->where('vendor_id', $request->integer('vendor_id'))
+                ->where('checklist_item_uuid', $sowItem->uuid)
+                ->where('response_type', 'sow')
+                ->first();
+            $sowAnswers = $sowResponse?->payload['details'] ?? [];
+            $missingAnswer = collect($rows)->contains(fn (array $row) => empty($sowAnswers[$row['detail_uuid'] ?? '']['pematuhan']));
+            if ($missingAnswer) {
+                return response()->json(['message' => 'Jawapan SOW petender belum lengkap dan tidak boleh dinilai.'], 422);
+            }
+            $rows = collect($rows)->map(function (array $row) use ($sowAnswers) {
+                $row['input_value'] = $sowAnswers[$row['detail_uuid'] ?? '']['pematuhan'] ?? null;
+                return $row;
+            })->all();
+        }
+
         $result = $this->callStos(
             'save spesifikasi',
             ['tender' => $request->input('tender')],
@@ -781,7 +848,7 @@ class PenilaianTeknikalController extends Controller
                 'tender' => $request->input('tender'),
                 'vendor_id' => $request->input('vendor_id'),
                 'checklist_item_uuid' => $request->input('checklist_item_uuid'),
-                'rows' => $request->input('rows'),
+                'rows' => $rows,
                 'acting_user_id' => Auth::id(),
             ])
         );
@@ -1293,23 +1360,36 @@ class PenilaianTeknikalController extends Controller
         $vendors = $this->kerjaService->loadShortlistedVendors($tender);
         $evaluations = $this->kerjaService->loadEvaluations($tender);
 
-        $bqItem = collect(TenderDokumenPresenter::for($tender)->items('admin'))
+        $checklistItems = collect(TenderDokumenPresenter::for($tender)->items('admin'));
+        $bqItem = $checklistItems
             ->first(fn (array $item) => ! empty($item['admin_content']['bq_template_mode']));
-        $bqFilesByVendor = collect();
+        $sowItem = $checklistItems
+            ->first(fn (array $item) => ($item['source_type'] ?? '') === 'sow_document'
+                && ! empty($item['admin_content']['sow_document_mode']));
+        $hasSow = $sowItem !== null;
+        $documentItemsByUuid = collect([
+            'bq' => $bqItem,
+            'sow' => $sowItem,
+        ])->filter(fn ($item) => ! empty($item['uuid']));
+        $vendorFilesByItemAndVendor = collect();
 
-		if ($bqItem && $vendors->isNotEmpty()) {
-            $bqFilesByVendor = TenderVendorDokumenFile::query()
+        if ($documentItemsByUuid->isNotEmpty() && $vendors->isNotEmpty()) {
+            $vendorFilesByItemAndVendor = TenderVendorDokumenFile::query()
                 ->where('tender_id', $tender->id)
                 ->whereIn('vendor_id', $vendors->pluck('vendor_id')->unique())
-                ->where('checklist_item_uuid', $bqItem['uuid'])
+                ->whereIn('checklist_item_uuid', $documentItemsByUuid->pluck('uuid'))
                 ->orderBy('id')
                 ->get()
-                ->groupBy('vendor_id');
+                ->groupBy(fn (TenderVendorDokumenFile $file) => $file->checklist_item_uuid . ':' . $file->vendor_id);
         }
 
-        $borangTeknikalRows = $vendors->map(function (TenderVendor $vendor) use ($tender, $evaluations, $bqFilesByVendor) {
+        $borangTeknikalRows = $vendors->map(function (TenderVendor $vendor) use ($tender, $evaluations, $vendorFilesByItemAndVendor, $bqItem, $sowItem) {
             $evaluation = $evaluations[$vendor->vendor_id] ?? null;
-            $bqFiles = $bqFilesByVendor->get($vendor->vendor_id, collect());
+            $filesForItem = fn (?array $item) => $item
+                ? $vendorFilesByItemAndVendor->get($item['uuid'] . ':' . $vendor->vendor_id, collect())
+                : collect();
+            $bqFiles = $filesForItem($bqItem);
+            $sowFiles = $filesForItem($sowItem);
 
             return [
                 'vendor_id' => (int) $vendor->vendor_id,
@@ -1318,6 +1398,10 @@ class PenilaianTeknikalController extends Controller
                 'status' => $evaluation->status ?? null,
                 'bq_files' => $bqFiles->map(fn (TenderVendorDokumenFile $file) => [
                     'name' => $file->original_name ?: 'Dokumen BQ',
+                    'url' => $file->url(),
+                ])->values()->all(),
+                'sow_files' => $sowFiles->map(fn (TenderVendorDokumenFile $file) => [
+                    'name' => $file->original_name ?: 'Dokumen SOW',
                     'url' => $file->url(),
                 ])->values()->all(),
             ];
@@ -1334,7 +1418,7 @@ class PenilaianTeknikalController extends Controller
         // hantarTeknikalKerja() below.
         $readOnly = (int) ($tender->status_process_id ?? 0) !== TenderProcessStatus::penilaianTeknikalListStatus();
 
-        return view('newModule.penilaian_teknikal.teknikal_kerja', compact('tender_no', 'tender', 'borangTeknikalRows', 'lampiranList', 'readOnly'));
+        return view('newModule.penilaian_teknikal.teknikal_kerja', compact('tender_no', 'tender', 'borangTeknikalRows', 'lampiranList', 'readOnly', 'hasSow'));
     }
 
     /** Allows lampiran edits only while the tender is still at Penilaian Teknikal (kerja). */
