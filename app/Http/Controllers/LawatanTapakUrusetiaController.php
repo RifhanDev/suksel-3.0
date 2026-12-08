@@ -31,21 +31,7 @@ class LawatanTapakUrusetiaController extends Controller
             // pada halaman yang sedang tamat masa. Disahkan pada pangkalan data:
             // set tender yang dipadankan tidak berubah tanpanya.
             ->whereHas('siteVisits')
-            ->where(function ($q) {
-                $q->whereHas('participants', function ($participantQuery) {
-                    $participantQuery->where('participate', 1)->whereNotNull('ref_number');
-                })->orWhereExists(function ($existsQuery) {
-                    $existsQuery->select(DB::raw(1))
-                        ->from('tender_visit_representatives as tvr')
-                        ->join('tender_visits as tv', 'tv.id', '=', 'tvr.visit_id')
-                        ->whereColumn('tv.tender_id', 'tenders.id');
-                })->orWhereExists(function ($existsQuery) {
-                    $existsQuery->select(DB::raw(1))
-                        ->from('tender_visitors as tvs')
-                        ->join('tender_visits as tv', 'tv.id', '=', 'tvs.visit_id')
-                        ->whereColumn('tv.tender_id', 'tenders.id');
-                });
-            });
+            ->whereNotNull('approver_id');
 
         $user = auth()->user();
         if ($user && !$user->hasRole('Admin') && $user->organization_unit_id) {
@@ -464,7 +450,7 @@ class LawatanTapakUrusetiaController extends Controller
      * dipaparkan sahaja, bukan pada bilangan rekod kehadiran.
      *
      * @param  \Illuminate\Support\Collection|array<int, int>  $tenderIds
-     * @return array{tracked: array, reps: array, pairs: array, required: array}
+     * @return array{tracked: array, attended: array, started: array, required: array, firstVisit: array, salesClosed: array}
      */
     private function loadLawatanStatusIndex($tenderIds): array
     {
@@ -472,18 +458,20 @@ class LawatanTapakUrusetiaController extends Controller
 
         $required = [];
         $tracked = [];
-        $reps = [];
-        $pairs = [];
+        $attended = [];
+        $started = [];
+        $firstVisit = [];
+        $salesClosed = [];
 
         if ($tenderIds === []) {
-            return compact('tracked', 'reps', 'pairs', 'required');
+            return compact('tracked', 'attended', 'started', 'required', 'firstVisit', 'salesClosed');
         }
 
         // Lawatan "required" ditentukan per tender: yang bertanda required, atau
         // semua lawatan apabila tiada satu pun ditanda.
         $visits = DB::table('tender_visits')
             ->whereIn('tender_id', $tenderIds)
-            ->get(['id', 'tender_id', 'required'])
+            ->get(['id', 'tender_id', 'required', 'datetime'])
             ->groupBy('tender_id');
 
         foreach ($tenderIds as $tenderId) {
@@ -494,6 +482,7 @@ class LawatanTapakUrusetiaController extends Controller
             }
 
             $required[$tenderId] = $chosen->pluck('id')->map(fn ($id) => (int) $id)->all();
+            $firstVisit[$tenderId] = $chosen->min('datetime');
         }
 
         $requiredVisitIds = collect($required)->flatten()->unique()->values()->all();
@@ -528,41 +517,44 @@ class LawatanTapakUrusetiaController extends Controller
             ->all();
 
         if ($requiredVisitIds !== []) {
-            // Setiap wakil pada lawatan required semestinya sudah termasuk dalam
-            // set tracked (tracked merangkumi wakil bagi semua lawatan tender
-            // itu), jadi penapis "vendor mesti tracked" dalam kod asal tidak
-            // pernah menyingkirkan apa-apa dan tidak diulang di sini.
-            $reps = DB::table('tender_visit_representatives as tvr')
-                ->join('tender_visits as tv', 'tv.id', '=', 'tvr.visit_id')
-                ->whereIn('tvr.visit_id', $requiredVisitIds)
-                ->select('tv.tender_id', DB::raw('COUNT(*) as n'))
-                ->groupBy('tv.tender_id')
-                ->pluck('n', 'tender_id')
-                ->map(fn ($n) => (int) $n)
-                ->all();
-
-            // Pasangan (vendor, lawatan) yang mempunyai sekurang-kurangnya satu rekod hadir.
+            // Bilangan lawatan required yang dihadiri setiap vendor
             $sub = DB::table('tender_visitors as tvs')
                 ->join('tender_visits as tv', 'tv.id', '=', 'tvs.visit_id')
                 ->whereIn('tvs.visit_id', $requiredVisitIds)
                 ->where('tvs.vendor_id', '>', 0)
-                ->select('tv.tender_id as tender_id', 'tvs.visit_id', 'tvs.vendor_id')
-                ->groupBy('tv.tender_id', 'tvs.visit_id', 'tvs.vendor_id');
+                ->select('tv.tender_id', 'tvs.vendor_id', DB::raw('COUNT(DISTINCT tvs.visit_id) as visits'))
+                ->groupBy('tv.tender_id', 'tvs.vendor_id');
 
-            $pairs = DB::query()
+            $rows = DB::query()
                 ->fromSub($sub, 'y')
-                ->select('tender_id', DB::raw('COUNT(*) as n'))
-                ->groupBy('tender_id')
-                ->pluck('n', 'tender_id')
-                ->map(fn ($n) => (int) $n)
-                ->all();
+                ->select('tender_id', 'visits', DB::raw('COUNT(*) as n'))
+                ->groupBy('tender_id', 'visits')
+                ->get();
+
+            foreach ($rows as $row) {
+                $started[$row->tender_id] = true;
+                // Hadir = hadir semua lawatan required, sama seperti syarat beli dokumen
+                if ((int) $row->visits === count($required[$row->tender_id] ?? [])) {
+                    $attended[$row->tender_id] = (int) $row->n;
+                }
+            }
         }
 
-        return compact('tracked', 'reps', 'pairs', 'required');
+        // Selepas jualan dokumen tamat, tick Hadir tidak lagi memberi kesan
+        if ($started !== []) {
+            Tender::whereIn('id', array_keys($started))
+                ->get(['id', 'document_stop_date', 'submission_datetime'])
+                ->each(function ($tender) use (&$salesClosed) {
+                    $closes = $tender->documentSalesClosesAt();
+                    $salesClosed[$tender->id] = $closes !== null && now()->gt($closes);
+                });
+        }
+
+        return compact('tracked', 'attended', 'started', 'required', 'firstVisit', 'salesClosed');
     }
 
     /**
-     * @param  array{tracked: array, reps: array, pairs: array, required: array}  $index
+     * @param  array{tracked: array, attended: array, started: array, required: array, firstVisit: array, salesClosed: array}  $index
      */
     protected function resolveTenderLawatanStatusById(int $tenderId, array $index): array
     {
@@ -572,22 +564,23 @@ class LawatanTapakUrusetiaController extends Controller
             return ['key' => 'tiada_pembeli', 'label' => 'Tiada Rekod', 'class' => 'bg-secondary'];
         }
 
-        if (($index['reps'][$tenderId] ?? 0) === 0) {
-            return ['key' => 'menunggu_wakil', 'label' => 'Menunggu Wakil', 'class' => 'bg-warning text-dark'];
-        }
+        // Belum ada sebarang tick Hadir
+        if (empty($index['started'][$tenderId])) {
+            $firstVisit = $index['firstVisit'][$tenderId] ?? null;
 
-        // Selesai hanya apabila SETIAP vendor tracked mempunyai tepat satu rekod
-        // hadir pada SETIAP lawatan required — iaitu bilangan pasangan sah sama
-        // dengan bilangan vendor didarab bilangan lawatan. Vendor yang langsung
-        // tiada rekod menyumbang sifar pasangan, jadi ia gagal syarat ini sama
-        // seperti gelung bersarang yang asal.
-        $requiredCount = count($index['required'][$tenderId] ?? []);
-        $pairsOk = $index['pairs'][$tenderId] ?? 0;
+            if ($firstVisit && today()->lt(\Carbon\Carbon::parse($firstVisit)->startOfDay())) {
+                return ['key' => 'belum_lawatan', 'label' => 'Belum Lawatan', 'class' => 'bg-secondary'];
+            }
 
-        if ($pairsOk !== $trackedCount * $requiredCount) {
             return ['key' => 'belum_disemak', 'label' => 'Belum Disemak', 'class' => 'bg-warning text-dark'];
         }
 
-        return ['key' => 'selesai', 'label' => 'Selesai', 'class' => 'bg-success'];
+        $hadir = ($index['attended'][$tenderId] ?? 0) . ' / ' . $trackedCount . ' hadir';
+
+        if (! empty($index['salesClosed'][$tenderId])) {
+            return ['key' => 'selesai', 'label' => 'Selesai', 'class' => 'bg-success', 'hadir' => $hadir];
+        }
+
+        return ['key' => 'disemak', 'label' => 'Disemak', 'class' => 'bg-info', 'hadir' => $hadir];
     }
 }

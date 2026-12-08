@@ -90,7 +90,7 @@
 								$statusBadge = match ($tender->lawatan_status['key']) {
 									'selesai' => 'badge-status-success',
 									'belum_disemak' => 'badge-status-warning',
-									'menunggu_wakil' => 'badge-status-info',
+									'disemak' => 'badge-status-info',
 									default => 'badge-status-neutral',
 								};
 							@endphp
@@ -115,6 +115,9 @@
 								</td>
 								<td class="text-center">
 									<span class="badge-status {{ $statusBadge }}">{{ $tender->lawatan_status['label'] }}</span>
+									@isset($tender->lawatan_status['hadir'])
+										<div class="text-muted small mt-1">{{ $tender->lawatan_status['hadir'] }}</div>
+									@endisset
 								</td>
 								<td class="text-center pe-4">
 									<a href="{{ route('pengesahanLawatanTapak', $tender->id) }}" class="btn btn-sm btn-info text-white d-inline-flex align-items-center gap-1">
