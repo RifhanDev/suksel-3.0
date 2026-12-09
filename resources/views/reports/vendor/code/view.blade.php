@@ -21,8 +21,8 @@
 				<td>
 					@foreach($mof_codes as $code)
 						<?php if(!isset($code['codes'])) continue; ?>
-						{!! implode( App\VendorCode::$rule[$code['inner_rule']] . '<br>' , App\Code::whereIn('id', $code['codes'])->get()->pluck('label')->toArray()) !!}
-						@if( $count != $max_count )<br><br>{!! App\VendorCode::$rule[$code['join_rule']] !!}<br><br>@endif
+						{!! implode( App\VendorCode::$rule[$code['inner_rule'] ?? 'or'] . '<br>' , App\Code::whereIn('id', $code['codes'])->get()->pluck('label')->toArray()) !!}
+						@if( $count != $max_count )<br><br>{!! App\VendorCode::$rule[$code['join_rule'] ?? 'or'] !!}<br><br>@endif
 						<?php $count++; ?>
 					@endforeach
 				</td>
@@ -45,8 +45,8 @@
 				<td>
 					@foreach($cidb_codes as $code)
 						<?php if(!isset($code['codes'])) continue; ?>
-						{!! implode( App\VendorCode::$rule[$code['inner_rule']] . '<br>' , App\Code::whereIn('id', $code['codes'])->get()->pluck('label')->toArray()) !!}
-						@if( $count != $max_count )<br><br>{!! App\VendorCode::$rule[$code['join_rule']] !!}<br><br>@endif
+						{!! implode( App\VendorCode::$rule[$code['inner_rule'] ?? 'or'] . '<br>' , App\Code::whereIn('id', $code['codes'])->get()->pluck('label')->toArray()) !!}
+						@if( $count != $max_count )<br><br>{!! App\VendorCode::$rule[$code['join_rule'] ?? 'or'] !!}<br><br>@endif
 						<?php $count++; ?>
 					@endforeach
 				</td>
@@ -86,8 +86,8 @@
 						->unique()
 						->values();
 					$cidbLabels = $matchedVendorCodes
-						->filter(fn ($vendorCode) => $vendorCode->code_type === 'cidb' && in_array((int) $vendorCode->code_id, $selectedCidbCodeIds, true))
-						->map(fn ($vendorCode) => $vendorCode->code?->code)
+						->filter(fn ($vendorCode) => in_array($vendorCode->code_type, ['cidb-c', 'cidb'], true) && in_array((int) $vendorCode->code_id, $selectedCidbCodeIds, true))
+						->map(fn ($vendorCode) => $vendorCode->code?->code ?: $vendorCode->code?->label)
 						->filter()
 						->unique()
 						->values();

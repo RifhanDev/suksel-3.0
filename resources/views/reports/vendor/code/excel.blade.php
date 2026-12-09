@@ -28,8 +28,8 @@
 				->unique()
 				->values();
 			$cidbLabels = $matchedVendorCodes
-				->filter(fn ($vendorCode) => $vendorCode->code_type === 'cidb' && in_array((int) $vendorCode->code_id, $selectedCidbCodeIds, true))
-				->map(fn ($vendorCode) => $vendorCode->code?->code)
+				->filter(fn ($vendorCode) => in_array($vendorCode->code_type, ['cidb-c', 'cidb'], true) && in_array((int) $vendorCode->code_id, $selectedCidbCodeIds, true))
+				->map(fn ($vendorCode) => $vendorCode->code?->code ?: $vendorCode->code?->label)
 				->filter()
 				->unique()
 				->values();
