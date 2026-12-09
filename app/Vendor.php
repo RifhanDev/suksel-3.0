@@ -616,12 +616,16 @@ class Vendor extends Model
 
 	public function processContacts($data)
 	{
+		if (! isset($data['id']) || ! is_array($data['id'])) {
+			return;
+		}
+
 		foreach ($data['id'] as $index => $value) {
 			$name           = isset($data['name'][$index]) ? $data['name'][$index] : '';
 			$designation    = isset($data['designation'][$index]) ? $data['designation'][$index] : '';
 			$nationality    = isset($data['nationality'][$index]) ? $data['nationality'][$index] : '';
 			$status         = isset($data['status'][$index]) ? $data['status'][$index] : '';
-			if ($value === 'false') {
+			if ($value === 'false' || $value === false || $value === null || $value === '') {
 				$this->contacts()->save(new Contact([
 					'name'           => $name,
 					'designation'    => $designation,
@@ -629,7 +633,10 @@ class Vendor extends Model
 					'status'         => $status,
 				]));
 			} else {
-				$contact              = $this->contacts()->find($data['id'][$index]);
+				$contact = $this->contacts()->find($data['id'][$index]);
+				if (! $contact) {
+					continue;
+				}
 				$contact->name        = $name;
 				$contact->designation = $designation;
 				$contact->nationality = $nationality;
@@ -1076,6 +1083,37 @@ class Vendor extends Model
 
 			$data = request();
 
+			// Deletes must run on saved (not only updated). If the vendor row itself
+			// is unchanged, Laravel skips the updated event — so removing kakitangan
+			// / pengarah / etc. was ignored while new rows still got inserted.
+			$deleted = $data->input('deleted', []);
+			if (is_array($deleted)) {
+				if (! empty($deleted['shareholder'])) {
+					Shareholder::destroy($deleted['shareholder']);
+				}
+				if (! empty($deleted['director'])) {
+					Director::destroy($deleted['director']);
+				}
+				if (! empty($deleted['contact'])) {
+					Contact::destroy($deleted['contact']);
+				}
+				if (! empty($deleted['account'])) {
+					Account::destroy($deleted['account']);
+				}
+				if (! empty($deleted['award'])) {
+					Award::destroy($deleted['award']);
+				}
+				if (! empty($deleted['asset'])) {
+					VendorAsset::destroy($deleted['asset']);
+				}
+				if (! empty($deleted['project'])) {
+					Project::destroy($deleted['project']);
+				}
+				if (! empty($deleted['product'])) {
+					Product::destroy($deleted['product']);
+				}
+			}
+
 			if (isset($data['shareholder']))
 				$vendor->processShareholders($data['shareholder']);
 
@@ -1112,24 +1150,6 @@ class Vendor extends Model
 		});
 
 		self::updated(function ($vendor) {
-			$data = request()->all();
-			if (isset($data['deleted']['shareholder']))
-				Shareholder::destroy($data['deleted']['shareholder']);
-			if (isset($data['deleted']['director']))
-				Director::destroy($data['deleted']['director']);
-			if (isset($data['deleted']['contact']))
-				Contact::destroy($data['deleted']['contact']);
-			if (isset($data['deleted']['account']))
-				Account::destroy($data['deleted']['account']);
-			if (isset($data['deleted']['award']))
-				Award::destroy($data['deleted']['award']);
-			if (isset($data['deleted']['asset']))
-				VendorAsset::destroy($data['deleted']['asset']);
-			if (isset($data['deleted']['project']))
-				Project::destroy($data['deleted']['project']);
-			if (isset($data['deleted']['product']))
-				Project::destroy($data['deleted']['product']);
-
 			if (empty($vendor->cidb_ref_no)) {
 				$vendor->vendorCodes()->where('code_type', 'cidb')->delete();
 			}
