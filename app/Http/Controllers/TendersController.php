@@ -2131,7 +2131,24 @@ class TendersController extends Controller
 
 		$canMarkSelesai = $this->canMarkTenderSelesai($tender);
 
-		return view('tenders.vendors', compact('tender', 'purchases', 'count_winner', 'canMarkSelesai'));
+		// Same access rule as the Lawatan Tapak module
+		$user = auth()->user();
+		$canLawatanTapak = $user && ($user->hasRole('Admin')
+			|| ($user->ability(['Agency Admin', 'Agency User', 'Agency Urusetia'], []) && $user->organization_unit_id == $tender->organization_unit_id));
+
+		// Hadir = ticked for every lawatan; shown by the duplicate popup
+		$visitIds = $tender->siteVisits->pluck('id');
+		$visitCounts = TenderVisitor::whereIn('visit_id', $visitIds)
+			->whereIn('vendor_id', $purchases->pluck('vendor_id'))
+			->selectRaw('vendor_id, COUNT(DISTINCT visit_id) as n')
+			->groupBy('vendor_id')
+			->pluck('n', 'vendor_id');
+		$listedVendors = $purchases->mapWithKeys(fn ($purchase) => [$purchase->vendor_id => [
+			'name' => $purchase->vendor->name,
+			'hadir' => (int) ($visitCounts[$purchase->vendor_id] ?? 0) === $visitIds->count(),
+		]]);
+
+		return view('tenders.vendors', compact('tender', 'purchases', 'count_winner', 'canMarkSelesai', 'canLawatanTapak', 'listedVendors'));
 	}
 
 	public function markSelesai($id)
@@ -2495,20 +2512,7 @@ class TendersController extends Controller
 			$purchase->save();
 		}
 
-		foreach ($tender->siteVisits as $visit) {
-			$visit->visitors()->delete();
-		}
-
-		if (isset($data['visits'])) {
-			foreach ($data['visits'] as $visit_id => $tender_ids) {
-				foreach ($tender_ids as $id) {
-					$visit = new TenderVisitor;
-					$visit->visit_id  = $visit_id;
-					$visit->vendor_id = $id;
-					$visit->save();
-				}
-			}
-		}
+		// Kehadiran lawatan tapak is confirmed in the Lawatan Tapak module only
 
 
 		if (!empty($data['vendor_ids'])) {

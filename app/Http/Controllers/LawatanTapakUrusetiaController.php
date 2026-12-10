@@ -130,7 +130,7 @@ class LawatanTapakUrusetiaController extends Controller
     public function pengesahan($tenderId)
     {
         $tender = $this->findTenderForUrusetia($tenderId);
-        $purchases = $this->purchasedVendors($tender);
+        $purchases = $this->listedVendors($tender);
         $visits = $tender->siteVisits->sortBy('id')->values();
 
         $attendanceRows = $this->buildAttendanceRows($tender, $purchases, $visits);
@@ -299,7 +299,7 @@ class LawatanTapakUrusetiaController extends Controller
     public function kelulusan($tenderId)
     {
         $tender = $this->findTenderForUrusetia($tenderId);
-        $purchases = $this->purchasedVendors($tender);
+        $purchases = $this->listedVendors($tender);
         $visits = $tender->siteVisits->sortBy('id')->values();
         $attendanceRows = $this->buildAttendanceRows($tender, $purchases, $visits);
         $visitTabs = $this->visitTabs($visits, $attendanceRows);
@@ -349,11 +349,10 @@ class LawatanTapakUrusetiaController extends Controller
         return $tender;
     }
 
-    protected function purchasedVendors(Tender $tender)
+    // Every company on the Pembelian Dokumen list, bought or not
+    protected function listedVendors(Tender $tender)
     {
         return $tender->participants()
-            ->where('participate', 1)
-            ->whereNotNull('ref_number')
             ->with('vendor')
             ->orderBy('created_at', 'desc')
             ->get();
@@ -487,13 +486,11 @@ class LawatanTapakUrusetiaController extends Controller
 
         $requiredVisitIds = collect($required)->flatten()->unique()->values()->all();
 
-        // Vendor "tracked" ialah gabungan pembeli, wakil dan pelawat. Hanya
-        // bilangan unik diperlukan, jadi ia dikira dalam SQL.
-        $pembeli = DB::table('tender_vendors')
+        // Vendor "tracked" ialah gabungan senarai Pembelian Dokumen, wakil dan
+        // pelawat. Hanya bilangan unik diperlukan, jadi ia dikira dalam SQL.
+        $senarai = DB::table('tender_vendors')
             ->select('tender_id', 'vendor_id')
             ->whereIn('tender_id', $tenderIds)
-            ->where('participate', 1)
-            ->whereNotNull('ref_number')
             ->where('vendor_id', '>', 0);
 
         $wakil = DB::table('tender_visit_representatives as tvr')
@@ -509,7 +506,7 @@ class LawatanTapakUrusetiaController extends Controller
             ->where('tvs.vendor_id', '>', 0);
 
         $tracked = DB::query()
-            ->fromSub($pembeli->union($wakil)->union($pelawat), 'x')
+            ->fromSub($senarai->union($wakil)->union($pelawat), 'x')
             ->select('tender_id', DB::raw('COUNT(DISTINCT vendor_id) as n'))
             ->groupBy('tender_id')
             ->pluck('n', 'tender_id')

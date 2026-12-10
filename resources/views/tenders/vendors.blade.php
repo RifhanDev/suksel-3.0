@@ -2,6 +2,8 @@
 
 @section('styles')
 	<link href="{{ asset('css/components/tender-show.css') }}" rel="stylesheet">
+	<link href="{{ asset('css/components/guideline-card.css') }}" rel="stylesheet">
+	<link href="{{ asset('css/components/button-components.css') }}" rel="stylesheet">
 	<style>
 		.selectize-dropdown.vendor-select-dropdown {
 			z-index: 2000;
@@ -164,6 +166,37 @@
 					</h3>
 				</div>
 
+				@if ($tender->siteVisits->isNotEmpty())
+					<div class="px-3 py-3">
+						<div class="guideline-card d-flex align-items-center justify-content-between flex-wrap gap-3">
+							<div>
+								<div class="guideline-card-header mb-1">
+									<span class="guideline-card-icon">
+										<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"
+											stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+											<circle cx="12" cy="12" r="10" />
+											<line x1="12" y1="16" x2="12" y2="12" />
+											<line x1="12" y1="8" x2="12.01" y2="8" />
+										</svg>
+									</span>
+									<span class="guideline-card-title">Kehadiran Lawatan Tapak</span>
+								</div>
+								<span class="guideline-item-text">Lajur <span class="highlight">LT</span> hanya memaparkan status kehadiran. Pengesahan kehadiran dibuat di modul <span class="highlight">Lawatan Tapak</span>.</span>
+							</div>
+							@if ($canLawatanTapak)
+								<a href="{{ route('pengesahanLawatanTapak', $tender->id) }}" class="btn-form btn-form-primary">
+									<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none"
+										stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+										<path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+										<circle cx="12" cy="10" r="3" />
+									</svg>
+									Sahkan Kehadiran
+								</a>
+							@endif
+						</div>
+					</div>
+				@endif
+
 				{!! Former::open(url('tenders/' . $tender->id . '/vendors'))->class('form-inline') !!}
 
 				@if (count($purchases) > 0)
@@ -216,7 +249,6 @@
 													<circle cx="12" cy="10" r="3" />
 												</svg>
 												LT {{ $index }}
-												<input type="checkbox" class="form-check-input checker ms-2" data-target="visit-{{ $visit->id }}">
 											</th>
 											<?php $index++; ?>
 										@endforeach
@@ -323,9 +355,26 @@
 										@if (count($tender->siteVisits()->orderBy('id', 'asc')->get()) > 0)
 											@foreach ($tender->siteVisits()->get() as $visit)
 												<td class="text-center">
-													<input type="checkbox" class="form-check-input visit-{{ $visit->id }}"
-														name="visits[{{ $visit->id }}][]" value="{{ $purchase->vendor_id }}"
-														@if (App\TenderVisitor::hasVisit($visit->id, $purchase->vendor_id)) checked @endif>
+													@if (App\TenderVisitor::hasVisit($visit->id, $purchase->vendor_id))
+														<span class="badge"
+															style="background: #dcfce7; color: #166534; font-size: 0.7rem; padding: 0.35em 0.6em; border-radius: 6px;">
+															<svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24"
+																fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"
+																stroke-linejoin="round">
+																<polyline points="20 6 9 17 4 12" />
+															</svg>
+														</span>
+													@else
+														<span class="badge"
+															style="background: #fee2e2; color: #991b1b; font-size: 0.7rem; padding: 0.35em 0.6em; border-radius: 6px;">
+															<svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24"
+																fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"
+																stroke-linejoin="round">
+																<line x1="18" y1="6" x2="6" y2="18" />
+																<line x1="6" y1="6" x2="18" y2="18" />
+															</svg>
+														</span>
+													@endif
 												</td>
 											@endforeach
 										@endif
@@ -615,7 +664,21 @@
 					}
 				});
 			});
-			$("#vendor_ids").selectize(vendorSelectizeOptions());
+			var listedVendors = @json($listedVendors);
+			$("#vendor_ids").selectize(vendorSelectizeOptions({
+				onItemAdd: function (value) {
+					var listed = listedVendors[value];
+					if (!listed) return;
+					this.clear(true);
+					showConfirmModal({
+						title: 'Syarikat Telah Ditambah',
+						message: listed.name + ' telah ada dalam senarai.' + (listed.hadir ? '' : ' Kehadiran lawatan tapak belum disahkan. Sila sahkan di modul Lawatan Tapak.'),
+						icon: 'warning',
+						confirmText: 'OK',
+						showCancel: false
+					});
+				}
+			}));
 			$("#exception_id").selectize(vendorSelectizeOptions({ maxItems: 1 }));
 		});
 	</script>
