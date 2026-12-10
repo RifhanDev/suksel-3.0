@@ -164,8 +164,13 @@ class ReportVendorCodeController extends Controller
 		if ($district_id !== null && $district_id !== '' && (int) $district_id >= 0) {
 			$district_id = (int) $district_id;
 			if ($district_id === 0) {
-				$vendors = $vendors->whereNull('district_id');
+				$vendors = $vendors->where(function ($query) {
+					$query->whereNull('district_id')->orWhere('district_id', 0);
+				});
 				$district = Vendor::$districts['0'] ?? null;
+			} elseif (Vendor::isAllSelangorDistrict($district_id)) {
+				$vendors = $vendors->whereIn('district_id', Vendor::selangorDistrictIds());
+				$district = Vendor::$districts[$district_id] ?? null;
 			} else {
 				$vendors = $vendors->where('district_id', $district_id);
 				$district = Vendor::$districts[$district_id] ?? null;
