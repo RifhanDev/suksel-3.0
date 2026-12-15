@@ -240,11 +240,33 @@
 			});
 		}
 
+		// A gred chosen in one row is hidden from the other rows
+		var cidbGrades = null;
+		function updateGradeOptions() {
+			var selects = $('#cidb_group select.cidb_group-code_id').filter(function() { return this.selectize; });
+			if (!selects.length) return;
+			if (!cidbGrades) cidbGrades = $.extend({}, selects[0].selectize.options);
+			var chosen = selects.map(function() { return this.value; }).get();
+
+			selects.each(function() {
+				var current = this.value;
+				var selectize = this.selectize;
+				$.each(cidbGrades, function(value, option) {
+					if (value !== current && chosen.indexOf(value) !== -1) {
+						selectize.removeOption(value);
+					} else if (!selectize.options[value]) {
+						selectize.addOption(option);
+					}
+				});
+			});
+		}
+
 		$("#cidb_group").sheepIt({
 			separator: '',
 			minFormsCount: 0,
 			iniFormsCount: 1,
 			allowAdd: true,
+			afterRemoveCurrent: function() { updateGradeOptions(); },
 			@if (isset($vendor) && $vendor->cidbGrades)
 				data: [
 					@foreach ($vendor->cidbGrades()->orderBy('id', 'asc')->get() as $grade)
@@ -258,8 +280,11 @@
 			@endif
 		});
 		selectize_select("#cidb_group");
+		updateGradeOptions();
+		$("#cidb_group").on('change', 'select.cidb_group-code_id', updateGradeOptions);
 		$("#cidb_group_add").click(function() {
 			selectize_select('#cidb_group');
+			updateGradeOptions();
 		});
 		$(".btn-delete-cidb_group").click(function() {
 			id = $(this).siblings('.cidb-group-id').val();

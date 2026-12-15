@@ -843,6 +843,26 @@ class Vendor extends Model
 
 	public function processCidbCodes($datum)
 	{
+		// Rows of the same gred are combined so the last row can't overwrite the others
+		$rows = [];
+		foreach ($datum as $data) {
+			if (empty($data['code_id']) || !isset($data['codes'])) continue;
+
+			$key = $data['code_id'];
+			// Two saved groups of one gred (older data) stay separate
+			if (isset($rows[$key]) && !empty($rows[$key]['id']) && !empty($data['id']) && $rows[$key]['id'] != $data['id']) {
+				$key .= '-' . $data['id'];
+			}
+
+			if (!isset($rows[$key])) {
+				$rows[$key] = $data;
+				continue;
+			}
+
+			$rows[$key]['codes'] = array_values(array_unique(array_merge($rows[$key]['codes'], $data['codes'])));
+			if (empty($rows[$key]['id']) && !empty($data['id'])) $rows[$key]['id'] = $data['id'];
+		}
+		$datum = $rows;
 
 		foreach ($datum as $key => $data) {
 
