@@ -1,6 +1,10 @@
 @extends(Auth::user()->hasRole('Vendor') ? 'layouts.modernLanding' : 'layouts.v3.master')
 
 @section('styles')
+@if (Auth::user()->hasRole('Vendor'))
+    <link href="{{ asset('css/components/button-components.css') }}" rel="stylesheet">
+    <link href="{{ asset('css/components/modal-confirm.css') }}" rel="stylesheet">
+@endif
 <style>
     .card-sidebar-compact {
         background: linear-gradient(160deg, var(--sg-red) 0%, var(--sg-red-dark) 100%);
@@ -229,9 +233,17 @@
 
 </form>
 
+{{-- The staff layout already includes the confirm popup; the vendor layout does not. --}}
+@if (Auth::user()->hasRole('Vendor'))
+    @include('components.confirm-dialog-modal')
+@endif
+
 @endsection
 
 @section('scripts')
+	@if (Auth::user()->hasRole('Vendor'))
+		<script src="{{ asset('js/confirm-modal.js') }}"></script>
+	@endif
 	{{-- <script src="{{ asset('js/request.js') }}"></script> --}}
 	<script type="text/javascript">
 		function selectize_select(id) {
@@ -307,6 +319,22 @@
             $("#cidb_start_date, #cidb_end_date").datepicker({
                 format: 'd M yyyy',
                 autoclose: true
+            });
+
+            // Hantar is blocked while Tarikh Aktif has already ended
+            $('#cidb_end_date').closest('form').on('submit', function(e) {
+                var endDate = $('#cidb_end_date').datepicker('getDate');
+                var today = new Date();
+                today.setHours(0, 0, 0, 0);
+                if (endDate && endDate < today) {
+                    e.preventDefault();
+                    showConfirmModal({
+                        title: 'Perhatian',
+                        message: 'Tarikh Aktif sijil CIDB telah tamat tempoh (' + $('#cidb_end_date').val() + '). Sila kemas kini Tarikh Aktif mengikut sijil terkini sebelum menghantar permintaan.',
+                        confirmText: 'OK',
+                        showCancel: false
+                    });
+                }
             });
         });
 	</script>
