@@ -174,6 +174,13 @@ class CodeRequestsController extends Controller
 		if (!CodeRequest::canCreateFor($vendor->id, $type))
 			return $this->_access_denied();
 
+		// Same rule as the Hantar popup: an expired Tarikh Aktif is not accepted
+		$endDate = $request->input($type . '_end_date');
+		if ($endDate && Carbon::parse($endDate)->lt(Carbon::today())) {
+			return redirect()->back()->withInput()
+				->with('error', 'Tarikh Aktif telah tamat tempoh. Sila kemas kini Tarikh Aktif mengikut sijil terkini sebelum menghantar permintaan.');
+		}
+
 		$request_code = new CodeRequest;
 		$request_code->user()->associate(auth()->user());
 		$request_code->vendor()->associate($vendor);
