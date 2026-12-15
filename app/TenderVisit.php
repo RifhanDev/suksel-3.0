@@ -94,7 +94,7 @@ class TenderVisit extends Model
 	}
 
 	/**
-	 * Vendors may register representatives on or before the site visit date.
+	 * Vendors may register representatives until the day before the site visit date.
 	 */
 	public function canSubmitRepresentatives(): bool
 	{
@@ -102,7 +102,7 @@ class TenderVisit extends Model
 			return false;
 		}
 
-		return \Carbon\Carbon::today()->lte(\Carbon\Carbon::parse($this->datetime)->startOfDay());
+		return \Carbon\Carbon::today()->lt(\Carbon\Carbon::parse($this->datetime)->startOfDay());
 	}
 	
 	public static function boot() {

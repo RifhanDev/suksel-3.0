@@ -37,6 +37,12 @@
     .lawatan-tambah-label { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.4px; text-transform: uppercase; color: #64748b; margin-bottom: 6px; }
     .lawatan-tambah-switch .form-check-input { width: 2.2em; height: 1.2em; cursor: pointer; }
     .lawatan-tambah-switch .form-check-input:checked { background-color: #c41e3a; border-color: #c41e3a; }
+
+    /* Same company dropdown look as Pembelian Dokumen */
+    .selectize-dropdown.vendor-select-dropdown { z-index: 2000; border: 1px solid #e2e8f0; border-radius: 8px; background: #fff; box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16); }
+    .selectize-dropdown.vendor-select-dropdown .selectize-dropdown-content { max-height: 280px; }
+    .selectize-dropdown.vendor-select-dropdown .option { padding: 0.7rem 0.9rem; line-height: 1.35; border-bottom: 1px solid #f1f5f9; }
+    .selectize-dropdown.vendor-select-dropdown .option.active { background: #f8fafc; color: #0f172a; }
 </style>
 @endsection
 
@@ -276,18 +282,18 @@
                 </select>
             </div>
             <div class="col-12 col-lg-3">
-                <label for="tambahRoc" class="lawatan-tambah-label d-block">No. ROC syarikat <span class="text-danger">*</span></label>
-                <input type="text" id="tambahRoc" name="rows[999][vendor_registration]" class="form-control" placeholder="Contoh: 123456-A" required>
+                <label for="tambahRoc" class="lawatan-tambah-label d-block">Syarikat <span class="text-danger">*</span></label>
+                <select id="tambahRoc" name="rows[999][vendor_registration]" placeholder="Pilih syarikat..." required></select>
             </div>
             <div class="col-12 col-lg-2">
-                <label for="tambahIc" class="lawatan-tambah-label d-block">No. IC wakil <span class="text-danger">*</span></label>
+                <label for="tambahIc" class="lawatan-tambah-label d-block">No. IC wakil</label>
                 <input type="text" id="tambahIc" name="rows[999][ic_no]" class="form-control" placeholder="12 digit"
-                    data-ic-input maxlength="12" inputmode="numeric" pattern="\d{12}" required
+                    data-ic-input maxlength="12" inputmode="numeric" pattern="\d{12}"
                     title="Masukkan 12 digit No. IC (sempang akan dibuang automatik)">
             </div>
             <div class="col-12 col-lg-3">
-                <label for="tambahNama" class="lawatan-tambah-label d-block">Nama wakil <span class="text-danger">*</span></label>
-                <input type="text" id="tambahNama" name="rows[999][name]" class="form-control" placeholder="Nama penuh wakil" maxlength="255" required>
+                <label for="tambahNama" class="lawatan-tambah-label d-block">Nama wakil</label>
+                <input type="text" id="tambahNama" name="rows[999][name]" class="form-control" placeholder="Nama penuh wakil" maxlength="255">
             </div>
         </div>
         <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mt-4 pt-3 border-top">
@@ -346,5 +352,38 @@
             });
         });
     })();
+
+    // Same company search as Pembelian Dokumen; the ROC is what gets saved
+    $('#tambahRoc').selectize({
+        valueField: 'registration',
+        labelField: 'name',
+        searchField: ['name', 'registration', 'email'],
+        create: false,
+        preload: true,
+        dropdownParent: 'body',
+        dropdownClass: 'selectize-dropdown vendor-select-dropdown',
+        placeholder: 'Pilih syarikat...',
+        render: {
+            option: function (item, escape) {
+                return '<div>' +
+                    '<strong>' + escape(item.registration || '') + '</strong> ' + escape(item.name || '') +
+                    '<br><small>Alamat Emel: <strong>' + escape(item.email || '-') +
+                    '</strong> &bullet; Tarikh Tamat Langganan: <strong>' +
+                    escape(item.expiry_label || '-') +
+                    '</strong></small>' +
+                    '</div>';
+            }
+        },
+        load: function (query, callback) {
+            $.ajax({
+                url: '{{ url('vendors/select') }}',
+                type: 'GET',
+                dataType: 'json',
+                data: { q: query },
+                success: function (res) { callback($.isArray(res) ? res : []); },
+                error: function () { callback(); }
+            });
+        }
+    });
 </script>
 @endsection

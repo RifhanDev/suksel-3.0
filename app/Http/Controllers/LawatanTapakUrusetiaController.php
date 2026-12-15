@@ -167,14 +167,11 @@ class LawatanTapakUrusetiaController extends Controller
             'rows.*.vendor_id' => 'nullable|integer',
             'rows.*.vendor_registration' => 'nullable|string|max:64',
             'rows.*.rep_id' => 'nullable|integer',
-            // A company added by ROC must come with its wakil's IC and name
-            'rows.*.ic_no' => 'nullable|required_with:rows.*.vendor_registration|digits:12',
-            'rows.*.name' => 'nullable|required_with:rows.*.vendor_registration|string|max:255',
+            'rows.*.ic_no' => 'nullable|digits:12',
+            'rows.*.name' => 'nullable|string|max:255',
             'rows.*.attended' => 'nullable|boolean',
         ], [
             'rows.*.ic_no.digits' => 'No. IC wakil mesti 12 digit. Sila semak semula.',
-            'rows.*.ic_no.required_with' => 'No. IC wakil diperlukan untuk menambah syarikat.',
-            'rows.*.name.required_with' => 'Nama wakil diperlukan untuk menambah syarikat.',
         ]);
 
         $visitIds = $tender->siteVisits()->pluck('id')->all();
@@ -211,11 +208,12 @@ class LawatanTapakUrusetiaController extends Controller
                 $touched["{$visitId}-{$vendorId}"] = true;
 
                 if (empty($ic) && empty($name) && empty($row['rep_id'])) {
-                    if ($attended) {
+                    // A company added without wakil is still listed; list rows only record Hadir
+                    if ($attended || !empty($row['vendor_registration'])) {
                         // Reuse the blank wakil row so a resubmitted stale page does not list the company twice
                         TenderVisitRepresentative::updateOrCreate(
                             ['visit_id' => $visitId, 'vendor_id' => $vendorId, 'ic_no' => null, 'name' => null],
-                            ['attended' => true]
+                            ['attended' => $attended]
                         );
                     }
                     continue;
@@ -235,11 +233,11 @@ class LawatanTapakUrusetiaController extends Controller
                         ]);
                     }
                 } elseif ($ic || $name) {
-                    // Same IC for this company and visit is the same wakil, e.g. a resubmitted stale page
-                    $existing = $ic ? TenderVisitRepresentative::where('visit_id', $visitId)
+                    // Same IC (or same name when no IC) for this company and visit is the same wakil
+                    $existing = TenderVisitRepresentative::where('visit_id', $visitId)
                         ->where('vendor_id', $vendorId)
-                        ->where('ic_no', $ic)
-                        ->first() : null;
+                        ->where($ic ? 'ic_no' : 'name', $ic ?: $name)
+                        ->first();
 
                     if ($existing) {
                         $existing->update(['name' => $name ?: $existing->name, 'attended' => $attended]);

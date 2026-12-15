@@ -47,7 +47,7 @@ class TenderVisitRepresentativeController extends Controller
 
         if (!$visit->canSubmitRepresentatives()) {
             return response()->json([
-                'message' => 'Pendaftaran wakil hanya dibenarkan sehingga tarikh lawatan tapak.',
+                'message' => 'Pendaftaran wakil hanya dibenarkan sehingga sehari sebelum tarikh lawatan tapak.',
             ], 403);
         }
 
