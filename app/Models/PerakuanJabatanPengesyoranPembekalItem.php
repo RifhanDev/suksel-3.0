@@ -10,12 +10,12 @@ class PerakuanJabatanPengesyoranPembekalItem extends Model
     protected $table = 'perakuan_jabatan_pengesyoran_pembekal_items';
 
     public const SYOR_DISYORKAN = 'Disyorkan';
-    public const SYOR_DITOLAK = 'Ditolak';
+    public const SYOR_TIDAK_DIPERTIMBANGKAN = 'Tidak Dipertimbangkan';
     public const SYOR_DIPERTIMBANG = 'Dipertimbang';
 
     public const SYOR_OPTIONS = [
         self::SYOR_DISYORKAN,
-        self::SYOR_DITOLAK,
+        self::SYOR_TIDAK_DIPERTIMBANGKAN,
         self::SYOR_DIPERTIMBANG,
     ];
 

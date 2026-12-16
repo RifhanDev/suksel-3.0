@@ -791,7 +791,7 @@ class JawatankuasaPerolehanController extends Controller
             ],
             'keputusan_urusetia' => [
                 'Disyorkan',
-                'Ditolak',
+                'Tidak Dipertimbangkan',
                 'Dipertimbang',
             ],
         ];

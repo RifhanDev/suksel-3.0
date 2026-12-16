@@ -272,6 +272,8 @@
             }
 
             document.addEventListener('DOMContentLoaded', function() {
+                var hasExistingMofFile = @json($vendor->hasFile('mof'));
+                var hasExistingCidbFile = @json($vendor->hasFile('cidb'));
                 console.log('Company registration: Next button handler initializing...');
                 var nextButton = document.getElementById('next');
                 if (!nextButton) {
@@ -332,14 +334,20 @@
                         // Toggle required attribute on file inputs based on data filled
                         var cidbFile = document.querySelector('input[name="cidb"][type="file"]');
                         if (cidbFile) {
-                            if (cidbFilled) cidbFile.setAttribute('required', 'required');
-                            // else cidbFile.removeAttribute('required'); // Don't remove if it was originally required by backend
+                            if (cidbFilled && !hasExistingCidbFile) {
+                                cidbFile.setAttribute('required', 'required');
+                            } else {
+                                cidbFile.removeAttribute('required');
+                            }
                         }
 
                         var mofFile = document.querySelector('input[name="mof"][type="file"]');
                         if (mofFile) {
-                            if (mofFilled) mofFile.setAttribute('required', 'required');
-                            // else mofFile.removeAttribute('required');
+                            if (mofFilled && !hasExistingMofFile) {
+                                mofFile.setAttribute('required', 'required');
+                            } else {
+                                mofFile.removeAttribute('required');
+                            }
                         }
                     }
 
@@ -363,9 +371,6 @@
 
                         fileInputs.forEach(function(input) {
                             if (!input.value) {
-                                // Check if there is a "file uploaded" indicator if needed, 
-                                // but standard backend logic removes 'required' if file exists.
-                                // So here, if required is present, value MUST be present.
                                 var label = input.closest('.form-group') ? input.closest(
                                         '.form-group').querySelector('label').innerText : input
                                     .name;

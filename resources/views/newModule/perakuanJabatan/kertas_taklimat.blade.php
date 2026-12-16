@@ -1,7 +1,6 @@
 @php
 	$tenderId = $tender->id;
 	$simpanUrl = route('perakuanjabatan.kertasTaklimat.simpan', ['tender' => $tenderId]);
-	$hantarUrl = route('perakuanjabatan.kertasTaklimat.hantar', ['tender' => $tenderId]);
 	$tabsReadOnly = $tabsReadOnly ?? false;
 	$pjMode = $pjMode ?? 'normal';
 	$ktActive = $pjMode === 'normal';
@@ -192,7 +191,6 @@
 		@unless ($ktLocked)
 			<div class="d-flex justify-content-end gap-2 mt-4">
 				<button type="button" class="btn btn-kt-teal" id="ktSimpan">Simpan</button>
-				<button type="button" class="btn btn-kt-navy" id="ktHantar">Hantar</button>
 			</div>
 		@endunless
 	</div>
@@ -203,10 +201,12 @@
 		(function() {
 			const root = document.getElementById('kt-root');
 			if (!root) return;
-			if (root.getAttribute('data-locked') === '1') return;
+			if (root.getAttribute('data-locked') === '1') {
+				window.perakuanJabatanSimpanKertasTaklimat = () => Promise.resolve({ ok: true, body: {} });
+				return;
+			}
 
 			const simpanUrl = @json($simpanUrl);
-			const hantarUrl = @json($hantarUrl);
 			const token = document.querySelector('meta[name="_token"]')?.getAttribute('content');
 			const tbody = root.querySelector('#ktDokumenTbody');
 			const selectAll = root.querySelector('#ktSelectAll');
@@ -363,9 +363,9 @@
 				return fd;
 			}
 
-			function postForm(url) {
+			function saveKertasTaklimat() {
 				const fd = buildFormData();
-				fetch(url, {
+				return fetch(simpanUrl, {
 						method: 'POST',
 						body: fd,
 						headers: {
@@ -384,26 +384,31 @@
 					})))
 					.then(res => {
 						if (res.ok) {
-							showAlert(res.body.message || 'Berjaya.', true);
 							pendingDeleteFileIds.clear();
 							pendingDeleteItemIds.clear();
-							setTimeout(() => window.location.reload(), 600);
-						} else {
-							let msg = res.body.message || 'Ralat simpan.';
-							if (res.body.errors) {
-								msg = Object.values(res.body.errors).flat().join(' ');
-							}
-							showAlert(msg, false);
 						}
+						return res;
 					})
-					.catch(() => showAlert('Ralat rangkaian.', false));
+					.catch(() => ({ ok: false, body: { message: 'Ralat rangkaian.' } }));
+			}
+
+			window.perakuanJabatanSimpanKertasTaklimat = saveKertasTaklimat;
+
+			function postForm() {
+				saveKertasTaklimat().then(function(res) {
+					if (res.ok) {
+						showAlert(res.body.message || 'Kertas Taklimat berjaya disimpan.', true);
+						setTimeout(() => window.location.reload(), 600);
+					} else {
+						let msg = res.body.message || 'Ralat simpan.';
+						if (res.body.errors) msg = Object.values(res.body.errors).flat().join(' ');
+						showAlert(msg, false);
+					}
+				});
 			}
 
 			root.querySelector('#ktSimpan')?.addEventListener('click', function() {
-				postForm(simpanUrl);
-			});
-			root.querySelector('#ktHantar')?.addEventListener('click', function() {
-				postForm(hantarUrl);
+				postForm();
 			});
 		})();
 	</script>

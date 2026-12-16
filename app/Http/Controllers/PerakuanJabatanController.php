@@ -296,20 +296,9 @@ class PerakuanJabatanController extends Controller
             return response()->json(['message' => 'Kertas taklimat tidak boleh diubah pada peringkat ini.'], 422);
         }
 
-        $this->persistKertasTaklimat($request, $tender, false);
+        $this->persistKertasTaklimat($request, $tender);
 
         return response()->json(['message' => 'Kertas taklimat berjaya disimpan.']);
-    }
-
-    public function kertasTaklimatHantar(Request $request, Tender $tender)
-    {
-        if ($this->resolvePerakuanMode($tender) !== 'normal') {
-            return response()->json(['message' => 'Kertas taklimat tidak boleh dihantar pada peringkat ini.'], 422);
-        }
-
-        $this->persistKertasTaklimat($request, $tender, true);
-
-        return response()->json(['message' => 'Kertas taklimat berjaya dihantar.']);
     }
 
     public function pengesyoranPembekalSimpan(Request $request, Tender $tender)
@@ -930,10 +919,15 @@ class PerakuanJabatanController extends Controller
         }
 
         if ($submit) {
-            $hasSyor = $rows->contains(fn ($row) => filled($row['syor_urusetia'] ?? null));
-            if (! $hasSyor) {
+            $kertas = PerakuanJabatanKertasTaklimat::query()
+                ->where('tender_id', $tender->id)
+                ->with(['items.files'])
+                ->first();
+            $ringkasan = $kertas?->items->firstWhere('slot_key', 'ringkasan');
+
+            if (! $ringkasan || $ringkasan->files->isEmpty()) {
                 throw ValidationException::withMessages([
-                    'rows' => 'Sila pilih Syor Urusetia untuk sekurang-kurangnya satu pembekal sebelum menghantar.',
+                    'kertas_taklimat' => 'Sila lengkapkan Kertas Taklimat dengan memuat naik Ringkasan Kertas Taklimat sebelum menghantar.',
                 ]);
             }
         }
@@ -943,6 +937,21 @@ class PerakuanJabatanController extends Controller
             if (! in_array($vendorId, $allowedVendorIds, true)) {
                 throw ValidationException::withMessages([
                     "rows.$idx.vendor_id" => 'Pembekal tidak sah untuk tender ini.',
+                ]);
+            }
+        }
+
+        if ($submit) {
+            $respondedVendorIds = $rows
+                ->filter(fn ($row) => filled($row['syor_urusetia'] ?? null))
+                ->map(fn ($row) => (int) $row['vendor_id'])
+                ->unique()
+                ->all();
+            $missingVendorIds = array_diff($allowedVendorIds, $respondedVendorIds);
+
+            if ($missingVendorIds !== []) {
+                throw ValidationException::withMessages([
+                    'rows' => 'Sila pilih Syor Urusetia bagi setiap pembekal sebelum menghantar.',
                 ]);
             }
         }
@@ -964,6 +973,14 @@ class PerakuanJabatanController extends Controller
                 $record->submitted_at = now();
             }
             $record->save();
+
+            if ($submit) {
+                $kertas = PerakuanJabatanKertasTaklimat::query()
+                    ->where('tender_id', $tender->id)
+                    ->firstOrFail();
+                $kertas->submitted_at = now();
+                $kertas->save();
+            }
 
             foreach ($rows as $row) {
                 $vendorId = (int) $row['vendor_id'];
@@ -1065,7 +1082,7 @@ class PerakuanJabatanController extends Controller
         return $scores;
     }
 
-    private function persistKertasTaklimat(Request $request, Tender $tender, bool $submit): void
+    private function persistKertasTaklimat(Request $request, Tender $tender): void
     {
         $header = PerakuanJabatanKertasTaklimat::firstOrCreate(
             ['tender_id' => $tender->id],
@@ -1089,7 +1106,7 @@ class PerakuanJabatanController extends Controller
 
         $rows = $validated['rows'] ?? [];
 
-        DB::transaction(function () use ($header, $tender, $validated, $request, $submit, $rows) {
+        DB::transaction(function () use ($header, $tender, $validated, $request, $rows) {
             foreach ($validated['deleted_file_ids'] ?? [] as $fileId) {
                 $file = PerakuanJabatanKertasTaklimatItemFile::find($fileId);
                 if (!$file) {
@@ -1119,9 +1136,6 @@ class PerakuanJabatanController extends Controller
             }
 
             $header->catatan = $validated['catatan'] ?? null;
-            if ($submit) {
-                $header->submitted_at = now();
-            }
             $header->save();
 
             $maxSort = (int) $header->items()->max('sort_order');

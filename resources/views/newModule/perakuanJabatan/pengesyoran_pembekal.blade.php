@@ -256,6 +256,9 @@
 		 {{ $ppLocked ? 'disabled' : '' }}>{{ old('catatan', $pengesyoranPembekal->catatan) }}</textarea>
 
 		@unless ($ppLocked)
+			<div class="alert alert-info py-2 px-3 mb-3 small">
+				Hantar akan menghantar kedua-dua tab. Pastikan Ringkasan Kertas Taklimat telah dimuat naik dan Syor Urusetia telah dipilih bagi setiap pembekal.
+			</div>
 			<div class="d-flex justify-content-end gap-2">
 				<button type="button" class="btn pp-btn-teal" id="ppSimpan">Simpan</button>
 				<button type="button" class="btn btn-selangor" id="ppHantar">Hantar</button>
@@ -328,7 +331,7 @@
 			}
 
 			function post(url) {
-				fetch(url, {
+				return fetch(url, {
 						method: 'POST',
 						body: buildFormData(),
 						headers: {
@@ -356,22 +359,47 @@
 							}
 							showAlert(msg, false);
 						}
+						return res;
 					})
-					.catch(() => showAlert('Ralat rangkaian.', false));
+					.catch(() => {
+						showAlert('Ralat rangkaian.', false);
+						return { ok: false };
+					});
 			}
 
 			document.getElementById('ppSimpan')?.addEventListener('click', function() {
 				post(simpanUrl);
 			});
 			document.getElementById('ppHantar')?.addEventListener('click', function() {
-				const hasSyor = getSyorSelects().some(sel => (sel.value || '').trim() !== '');
-				if (!hasSyor) {
+				const missingResponses = getSyorSelects().filter(sel => (sel.value || '').trim() === '');
+				if (missingResponses.length > 0) {
 					showAlert(
-						'Sila pilih Syor Urusetia untuk sekurang-kurangnya satu pembekal sebelum menghantar.',
+						'Sila pilih Syor Urusetia bagi setiap pembekal sebelum menghantar.',
 						false);
 					return;
 				}
-				post(hantarUrl);
+
+				const button = this;
+				const simpanKertas = window.perakuanJabatanSimpanKertasTaklimat;
+				if (typeof simpanKertas !== 'function') {
+					showAlert('Tidak dapat menyimpan Kertas Taklimat. Sila muat semula halaman dan cuba lagi.', false);
+					return;
+				}
+
+				button.disabled = true;
+				simpanKertas().then(function(saved) {
+					if (!saved.ok) {
+						let msg = saved.body.message || 'Kertas Taklimat gagal disimpan.';
+						if (saved.body.errors) msg = Object.values(saved.body.errors).flat().join(' ');
+						showAlert(msg, false);
+						button.disabled = false;
+						return;
+					}
+
+					post(hantarUrl).then(function(result) {
+						if (!result.ok) button.disabled = false;
+					});
+				});
 			});
 		})();
 	</script>

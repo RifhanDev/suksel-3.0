@@ -209,6 +209,29 @@ class RegistrationController extends Controller
             return $this->_access_denied();
         }
 
+        $mofCodes = $request->input('mof_codes', []);
+        $mofDetailsComplete = $request->filled('mof_start_date')
+            && $request->filled('mof_end_date')
+            && $request->filled('mof_ref_no')
+            && !empty($mofCodes);
+        $cidbDetailsComplete = $request->filled('cidb_start_date')
+            && $request->filled('cidb_end_date')
+            && $request->filled('cidb_ref_no');
+
+        if ($mofDetailsComplete && !$request->hasFile('mof') && !$vendor->hasFile('mof')) {
+            return redirect()->back()
+                ->withInput()
+                ->withErrors(['mof' => 'Sijil MOF perlu dimuat naik untuk tujuan pengesahan.'])
+                ->with('danger', 'Sila muat naik Sijil MOF yang diperlukan.');
+        }
+
+        if ($cidbDetailsComplete && !$request->hasFile('cidb') && !$vendor->hasFile('cidb')) {
+            return redirect()->back()
+                ->withInput()
+                ->withErrors(['cidb' => 'Sijil CIDB perlu dimuat naik untuk tujuan pengesahan.'])
+                ->with('danger', 'Sila muat naik Sijil CIDB yang diperlukan.');
+        }
+
         if (!$vendor->completed) {
             $vendor->completed = true;
         }
