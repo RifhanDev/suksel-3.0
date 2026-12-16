@@ -55,13 +55,21 @@
     </div>
 @endif
 
-<div class="mb-3">
+<div class="mb-3 d-flex flex-wrap gap-2">
     <a href="{{ route('lawatanTapakUrusetia') }}" class="btn-form btn-form-secondary">
         <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <line x1="19" y1="12" x2="5" y2="12"></line>
             <polyline points="12 19 5 12 12 5"></polyline>
         </svg>
         Kembali
+    </a>
+    <a href="{{ route('pengesahanLawatanTapak.cetakPdf', $tender->id) }}" class="btn-form btn-form-primary" target="_blank">
+        <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="6 9 6 2 18 2 18 9"></polyline>
+            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+            <rect x="6" y="14" width="12" height="8"></rect>
+        </svg>
+        Cetak PDF
     </a>
 </div>
 
@@ -245,12 +253,13 @@
             </div>
         @endforeach
 
-        @if (count($attendanceRows) > 0)
-            <div class="d-flex justify-content-end gap-2 px-4 py-3">
-                <a href="{{ route('kelulusanLawatanTapak', $tender->id) }}" class="btn-form btn-form-secondary">Ringkasan Kelulusan</a>
+        <div class="d-flex justify-content-end gap-2 px-4 py-3">
+            <a href="{{ route('pengesahanLawatanTapak.cetakPdf', $tender->id) }}" class="btn-form btn-form-secondary" target="_blank">Cetak PDF</a>
+            <a href="{{ route('kelulusanLawatanTapak', $tender->id) }}" class="btn-form btn-form-secondary">Ringkasan Kelulusan</a>
+            @if (count($attendanceRows) > 0)
                 <button type="submit" class="btn-form btn-form-primary">Simpan</button>
-            </div>
-        @endif
+            @endif
+        </div>
     </div>
 </form>
 

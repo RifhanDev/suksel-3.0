@@ -363,6 +363,7 @@ Route::middleware(['auth'])->group(function () {
 Route::middleware('auth')->group(function () {
 	Route::get('/lawatan-tapak-urusetia', [LawatanTapakUrusetiaController::class, 'index'])->name('lawatanTapakUrusetia');
 	Route::get('/pengesahan-lawatan-tapak-urusetia/{tender}', [LawatanTapakUrusetiaController::class, 'pengesahan'])->name('pengesahanLawatanTapak');
+	Route::get('/pengesahan-lawatan-tapak-urusetia/{tender}/cetak-pdf', [LawatanTapakUrusetiaController::class, 'cetakPdf'])->name('pengesahanLawatanTapak.cetakPdf');
 	Route::post('/pengesahan-lawatan-tapak-urusetia/{tender}', [LawatanTapakUrusetiaController::class, 'updatePengesahan'])->name('pengesahanLawatanTapak.update');
 	Route::get('/kelulusan-lawatan-tapak-urusetia/{tender}', [LawatanTapakUrusetiaController::class, 'kelulusan'])->name('kelulusanLawatanTapak');
 });

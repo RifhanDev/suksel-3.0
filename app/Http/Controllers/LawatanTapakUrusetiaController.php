@@ -8,9 +8,11 @@ use App\TenderVendor;
 use App\TenderVisit;
 use App\TenderVisitor;
 use App\Vendor;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class LawatanTapakUrusetiaController extends Controller
 {
@@ -129,20 +131,22 @@ class LawatanTapakUrusetiaController extends Controller
 
     public function pengesahan($tenderId)
     {
-        $tender = $this->findTenderForUrusetia($tenderId);
-        $purchases = $this->listedVendors($tender);
-        $visits = $tender->siteVisits->sortBy('id')->values();
+        $payload = $this->pengesahanPayload($tenderId);
 
-        $attendanceRows = $this->buildAttendanceRows($tender, $purchases, $visits);
-        $visitTabs = $this->visitTabs($visits, $attendanceRows);
+        return view('newModule.lawatanTapak.pengesahanLawatanTapak', $payload);
+    }
 
-        return view('newModule.lawatanTapak.pengesahanLawatanTapak', compact(
-            'tender',
-            'purchases',
-            'visits',
-            'attendanceRows',
-            'visitTabs'
-        ));
+    public function cetakPdf($tenderId)
+    {
+        $payload = $this->pengesahanPayload($tenderId);
+        $payload['generatedAt'] = now();
+
+        $safeNo = Str::slug((string) $payload['tender']->displayNoTender(), '-');
+        $fileName = 'Maklumat-Lawatan-Tapak-' . ($safeNo ?: $tenderId) . '.pdf';
+
+        return Pdf::loadView('newModule.lawatanTapak.pdf', $payload)
+            ->setPaper('a4', 'portrait')
+            ->download($fileName);
     }
 
     public function updatePengesahan(Request $request, $tenderId)
@@ -309,6 +313,20 @@ class LawatanTapakUrusetiaController extends Controller
             'attendanceRows',
             'visitTabs'
         ));
+    }
+
+    /**
+     * @return array{tender: Tender, purchases: \Illuminate\Support\Collection, visits: \Illuminate\Support\Collection, attendanceRows: array, visitTabs: \Illuminate\Support\Collection}
+     */
+    protected function pengesahanPayload($tenderId): array
+    {
+        $tender = $this->findTenderForUrusetia($tenderId);
+        $purchases = $this->listedVendors($tender);
+        $visits = $tender->siteVisits->sortBy('id')->values();
+        $attendanceRows = $this->buildAttendanceRows($tender, $purchases, $visits);
+        $visitTabs = $this->visitTabs($visits, $attendanceRows);
+
+        return compact('tender', 'purchases', 'visits', 'attendanceRows', 'visitTabs');
     }
 
     // One tab per visit; rows keep their original index so every input name stays unique in the form
