@@ -75,7 +75,8 @@
 							@endif
 
 							@if ($user->canAccessMenu('Tender:list'))
-								@if (Auth::user()->ability(['Admin', 'Registration Assesor', 'Front Desk'], []))
+								{{-- Central roles use /tender (all agencies). Agency staff stay on /agency/{ou}. --}}
+								@if (Auth::user()->ability(['Admin', 'Admin UPEN', 'Admin PWN', 'Admin Kewangan', 'Registration Assessor', 'Registration Assesor', 'Front Desk', 'Lembaga Perolehan Negeri Selangor'], []))
 									<li><a class="submenu-item" href="{{ asset('tender') }}">
 											<div class="submenu-icon"
 												style="{{ request()->is('tender*') ? 'background-color: var(--sg-yellow); transform: scale(1.2); box-shadow: 0 0 5px var(--sg-yellow);' : '' }}">

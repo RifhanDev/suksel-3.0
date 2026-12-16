@@ -1158,7 +1158,7 @@
 							<div
 								class="dropdown-menu {{ request()->is('tenders*') || request()->is('vendors*') || request()->is('blacklists*') || request()->is('news*') ? 'show' : '' }}">
 								@if (App\Tender::canList())
-									@if (Auth::user()->ability(['Admin', 'Registration Assesor', 'Front Desk'], []))
+									@if (Auth::user()->ability(['Admin', 'Admin UPEN', 'Admin PWN', 'Admin Kewangan', 'Registration Assessor', 'Registration Assesor', 'Front Desk', 'Lembaga Perolehan Negeri Selangor'], []))
 										<a class="dropdown-item {{ request()->is('tenders*') ? 'active' : '' }}" style="color: white;"
 											href="{{ asset('tenders') }}">
 											<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"
