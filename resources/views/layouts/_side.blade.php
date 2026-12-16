@@ -21,7 +21,7 @@
 					</a>
 					<ul class="dropdown-menu">
 						@if (App\Tender::canList())
-							@if (Auth::user()->ability(['Admin', 'Registration Assesor', 'Front Desk'], []))
+							@if (Auth::user()->ability(['Admin', 'Admin UPEN', 'Admin PWN', 'Admin Kewangan', 'Registration Assessor', 'Registration Assesor', 'Front Desk', 'Lembaga Perolehan Negeri Selangor'], []))
 								<li><a class="dropdown-item" href="{{ asset('tenders') }}">Senarai Tender</a></li>
 							@else
 								<li><a class="dropdown-item" href="{{ asset('agencies/' . Auth::user()->organization_unit_id) }}">Senarai Tender</a></li>
