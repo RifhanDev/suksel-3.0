@@ -403,6 +403,8 @@ class LawatanTapakUrusetiaController extends Controller
         $rows = [];
         $vendorIds = $this->attendanceVendorIds($tender, $purchases, $visits);
         $vendors = Vendor::query()->whereIn('id', $vendorIds)->get()->keyBy('id');
+        // Companies listed A–Z by name, ignoring capital letters
+        $vendorIds = $vendors->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)->keys()->all();
         $purchasesByVendor = $purchases->keyBy('vendor_id');
 
         // Load every wakil and visitor once instead of two queries per company per visit
