@@ -950,6 +950,11 @@ PS;
                     }
                 }
 
+                // Seluruh Daerah Selangor is not a vendor daerah; it stands for every Selangor daerah
+                if (in_array(Vendor::DISTRICT_ALL_SELANGOR, array_map('intval', $by_district), true)) {
+                    $by_district = array_merge($by_district, Vendor::selangorDistrictIds());
+                }
+
                 $vendor_ids = Vendor::whereIn('id', $vendor_ids)->where(function ($q) use ($by_state, $by_district) {
                     $q->whereIn('state_id', $by_state)->orWhereIn('district_id', $by_district);
                 })->pluck('id')->all();
