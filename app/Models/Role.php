@@ -72,6 +72,7 @@ class Role extends EntrustRole
 				'Agency Urusetia',
 				'Agency Jawatankuasa',
 				'Agency Lembaga Perolehan',
+				'Jawatankuasa Sebut Harga Agensi',
 				'Agency Ketua Jabatan',
 			]);
 		} else {

@@ -127,7 +127,9 @@ trait RestrictsTenderByRole
             return;
         }
 
-        if (!$user->hasRole('Agency Lembaga Perolehan') && !$user->hasRole('Lembaga Perolehan Negeri Selangor')) {
+        if (!$user->hasRole('Agency Lembaga Perolehan')
+            && !$user->hasRole('Lembaga Perolehan Negeri Selangor')
+            && !$user->hasRole('Jawatankuasa Sebut Harga Agensi')) {
             return;
         }
 
@@ -163,6 +165,7 @@ trait RestrictsTenderByRole
             'Agency Urusetia',
             'Agency Jawatankuasa',
             'Agency Lembaga Perolehan',
+            'Jawatankuasa Sebut Harga Agensi',
             'Agency Ketua Jabatan',
         ] as $role) {
             if ($user->hasRole($role)) {

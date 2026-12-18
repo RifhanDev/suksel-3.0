@@ -90,6 +90,12 @@ class RoleSeeder extends Seeder
                 'created_at' => '2026-08-27 00:00:00',
                 'updated_at' => '2026-08-27 00:00:00',
             ],
+            [
+                'id' => 15,
+                'name' => 'Jawatankuasa Sebut Harga Agensi',
+                'created_at' => '2026-12-18 00:00:00',
+                'updated_at' => '2026-12-18 00:00:00',
+            ],
         ];
 
         DB::table('roles')->insert($rows);

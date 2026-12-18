@@ -322,8 +322,7 @@ class SpesifikasiTenderKerjaController extends Controller
             ->firstOrFail();
 
         $header = $file->header;
-        $tender = Tender::query()->find($header?->tender_id);
-        $this->assertOwnAgency($tender);
+        $this->assertOwnAgency($header?->tender_id ? \App\Tender::query()->find($header->tender_id) : null);
         abort_if($header?->status === 'submitted', 422, 'SOW yang telah dihantar tidak boleh dipadam.');
         abort_unless($header?->requires_sow, 422, 'Aktifkan keperluan SOW sebelum memadam dokumen.');
 

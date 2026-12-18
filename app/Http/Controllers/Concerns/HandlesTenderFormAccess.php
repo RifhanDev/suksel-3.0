@@ -26,7 +26,8 @@ trait HandlesTenderFormAccess
 
         $staffRoles = [
             'Agency Admin', 'Agency User', 'Agency Finance', 'Agency Urusetia',
-            'Agency Jawatankuasa', 'Jawatankuasa', 'Agency Lembaga Perolehan',
+			'Agency Jawatankuasa', 'Jawatankuasa', 'Agency Lembaga Perolehan',
+			'Jawatankuasa Sebut Harga Agensi',
             'Agency Ketua Jabatan', 'Admin UPEN', 'Admin PWN', 'Admin Kewangan',
             'Front Desk',
         ];
@@ -88,6 +89,7 @@ trait HandlesTenderFormAccess
             || $user->can('tender:specification-management')
             || $user->hasRole('Jawatankuasa')
             || $user->hasRole('Agency Jawatankuasa')
+            || $user->hasRole('Jawatankuasa Sebut Harga Agensi')
             || $user->hasRole('Agency Admin')
             || $user->hasRole('Agency User');
 

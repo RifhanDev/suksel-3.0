@@ -33,6 +33,7 @@ class CheckUser
             auth()->check() && auth()->user()->hasRole('Agency Urusetia') ||
             auth()->check() && auth()->user()->hasRole('Agency Jawatankuasa') ||
             auth()->check() && auth()->user()->hasRole('Agency Lembaga Perolehan') ||
+            auth()->check() && auth()->user()->hasRole('Jawatankuasa Sebut Harga Agensi') ||
             auth()->check() && auth()->user()->hasRole('Lembaga Perolehan Negeri Selangor') ||
             auth()->check() && auth()->user()->hasRole('Admin UPEN') ||
             auth()->check() && auth()->user()->hasRole('Admin PWN') ||

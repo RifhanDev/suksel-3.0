@@ -251,9 +251,25 @@
 			</div>
 		</div>
 
-		<div class="pp-section-bar rounded-top">CATATAN</div>
-		<textarea class="form-control pp-textarea-catatan mb-4" id="ppCatatan" name="catatan" rows="4" placeholder=""
-		 {{ $ppLocked ? 'disabled' : '' }}>{{ old('catatan', $pengesyoranPembekal->catatan) }}</textarea>
+		<div class="pp-section-bar rounded-top">PENETAPAN PIHAK BERKUASA MELULUS</div>
+		<div class="row g-3 mt-0 mb-4">
+			<div class="col-md-6">
+				<label for="ppPihakBerkuasaMelulus" class="form-label fw-semibold">
+					Pihak Berkuasa Melulus <span class="text-danger">*</span>
+				</label>
+				<select class="form-select" id="ppPihakBerkuasaMelulus" required {{ $ppLocked ? 'disabled' : '' }}>
+					<option value="" selected disabled>Sila Pilih</option>
+					<option value="jawatankuasa_sebut_harga_agency">Jawatankuasa Sebut Harga Agensi</option>
+					<option value="lembaga_perolehan_agency">Lembaga Perolehan Agensi</option>
+					<option value="lembaga_perolehan_negeri_selangor">Lembaga Perolehan Negeri Selangor</option>
+				</select>
+			</div>
+			<div class="col-md-6">
+				<label for="ppCatatan" class="form-label fw-semibold">Catatan</label>
+				<textarea class="form-control pp-textarea-catatan" id="ppCatatan" name="catatan" rows="3" placeholder=""
+					{{ $ppLocked ? 'disabled' : '' }}>{{ old('catatan', $pengesyoranPembekal->catatan) }}</textarea>
+			</div>
+		</div>
 
 		@unless ($ppLocked)
 			<div class="alert alert-info py-2 px-3 mb-3 small">

@@ -448,6 +448,7 @@ class Tender extends Model
 		'Agency Urusetia',
 		'Agency Jawatankuasa',
 		'Agency Lembaga Perolehan',
+		'Jawatankuasa Sebut Harga Agensi',
 		'Agency Ketua Jabatan',
 	];
 
@@ -855,6 +856,15 @@ class Tender extends Model
 			})->where('anggaran_jabatan', '>=', $threshold);
 		}
 
+		if ($user && $user->hasRole('Jawatankuasa Sebut Harga Agensi')) {
+			return $query->where(function ($q) {
+				$q->whereHas('kaedahPerolehan', fn ($k) => $k->where('name', 'Sebut Harga'))
+					->orWhere(function ($q2) {
+						$q2->whereNull('kaedah_perolehan_id')->where('type', 'quotation');
+					});
+			});
+		}
+
 		return $query;
 	}
 
@@ -879,6 +889,10 @@ class Tender extends Model
 
 		if ($user->hasRole('Lembaga Perolehan Negeri Selangor')) {
 			return $isTender && $anggaran >= $threshold;
+		}
+
+		if ($user->hasRole('Jawatankuasa Sebut Harga Agensi')) {
+			return $isSebutHarga;
 		}
 
 		return true;

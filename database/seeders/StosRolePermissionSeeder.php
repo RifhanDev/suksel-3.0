@@ -210,6 +210,7 @@ class StosRolePermissionSeeder extends Seeder
             ['name' => 'Agency Jawatankuasa', 'display_name' => 'Agency Jawatankuasa'],
             ['name' => 'Agency Lembaga Perolehan', 'display_name' => 'Agency Lembaga Perolehan'],
             ['name' => 'Lembaga Perolehan Negeri Selangor', 'display_name' => 'Lembaga Perolehan Negeri Selangor'],
+            ['name' => 'Jawatankuasa Sebut Harga Agensi', 'display_name' => 'Jawatankuasa Sebut Harga Agensi'],
             [
                 'name' => 'Agency Ketua Jabatan',
                 'display_name' => 'Agency Ketua Jabatan',
@@ -381,6 +382,10 @@ class StosRolePermissionSeeder extends Seeder
             ],
             [
                 'role' => 'Lembaga Perolehan Negeri Selangor',
+                'permissions' => $lembaga,
+            ],
+            [
+                'role' => 'Jawatankuasa Sebut Harga Agensi',
                 'permissions' => $lembaga,
             ],
             [
