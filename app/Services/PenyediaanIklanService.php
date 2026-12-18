@@ -306,20 +306,15 @@ class PenyediaanIklanService
      * Reuses visit_id when present; otherwise matches an existing row by content
      * so a second Simpan/Hantar without visit_id (common after AJAX draft save)
      * does not create duplicate Lawatan Tapak lines.
+     *
+     * Form rows are the source of truth: any tender_visits not kept are removed
+     * (including orphans that were never linked in meta — those used to reappear
+     * as "deleted" lawatan tapak after save).
      */
     protected function syncTaklimatToSiteVisits(Tender $tender, array $taklimatRows, array $previousTaklimat): array
     {
-        $previousIds = collect($previousTaklimat)
-            ->pluck('visit_id')
-            ->filter()
-            ->map(fn ($id) => (int) $id)
-            ->values()
-            ->all();
-
         if ($taklimatRows === []) {
-            if ($previousIds !== []) {
-                $tender->siteVisits()->whereIn('id', $previousIds)->delete();
-            }
+            $this->deleteSiteVisitsNotKept($tender, []);
 
             return [];
         }
@@ -327,7 +322,7 @@ class PenyediaanIklanService
         $keptIds = [];
         $updatedRows = [];
 
-        foreach ($taklimatRows as $index => $row) {
+        foreach ($taklimatRows as $row) {
             $datetime = $this->parseTaklimatDatetime($row['tarikh'] ?? null, $row['masa'] ?? null);
             if ($datetime === null) {
                 continue;
@@ -343,13 +338,9 @@ class PenyediaanIklanService
             $visitId = $row['visit_id'] ?? null;
             $visit = $visitId ? $tender->siteVisits()->find($visitId) : null;
 
-            // Fallback: same index in previous meta still has a visit_id.
-            if (! $visit && empty($visitId)) {
-                $prevId = $previousTaklimat[$index]['visit_id'] ?? null;
-                if ($prevId) {
-                    $visit = $tender->siteVisits()->find((int) $prevId);
-                }
-            }
+            // Do NOT reuse previousTaklimat[$index] visit_id. After Hapus + Tambah,
+            // the new row sits at the old index without visit_id; reclaiming the
+            // deleted row's id left orphans / wrong dates visible after save.
 
             // Fallback: reuse an existing visit with identical content (race / lost visit_id).
             if (! $visit) {
@@ -374,32 +365,37 @@ class PenyediaanIklanService
             $updatedRows[] = array_merge($row, ['visit_id' => (int) $visit->id]);
         }
 
-        $toDelete = array_values(array_unique(array_diff($previousIds, $keptIds)));
-
-        // Also drop exact content duplicates left by parallel saves (same perihal/lokasi/masa).
-        foreach ($updatedRows as $row) {
-            $datetime = $this->parseTaklimatDatetime($row['tarikh'] ?? null, $row['masa'] ?? null);
-            if ($datetime === null) {
-                continue;
-            }
-
-            $dupIds = $tender->siteVisits()
-                ->where('meetpoint', trim((string) ($row['perihal'] ?? '')) ?: '-')
-                ->where('address', trim((string) ($row['lokasi'] ?? '')) ?: '-')
-                ->where('datetime', $datetime)
-                ->whereNotIn('id', $keptIds)
-                ->pluck('id')
-                ->map(fn ($id) => (int) $id)
-                ->all();
-
-            $toDelete = array_values(array_unique(array_merge($toDelete, $dupIds)));
-        }
-
-        if ($toDelete !== []) {
-            $tender->siteVisits()->whereIn('id', $toDelete)->delete();
-        }
+        $this->deleteSiteVisitsNotKept($tender, $keptIds);
 
         return $updatedRows;
+    }
+
+    /**
+     * @param  list<int>  $keptIds
+     */
+    protected function deleteSiteVisitsNotKept(Tender $tender, array $keptIds): void
+    {
+        $query = $tender->siteVisits()->when(
+            $keptIds !== [],
+            fn ($q) => $q->whereNotIn('id', $keptIds)
+        );
+
+        $toDelete = $query->pluck('id')->map(fn ($id) => (int) $id)->all();
+        if ($toDelete === []) {
+            return;
+        }
+
+        // Clear dependent rows first — some DBs have FKs without ON DELETE CASCADE
+        // on representatives (migration only indexes visit_id).
+        \App\Models\TenderVisitRepresentative::query()
+            ->whereIn('visit_id', $toDelete)
+            ->delete();
+
+        \App\TenderVisitor::query()
+            ->whereIn('visit_id', $toDelete)
+            ->delete();
+
+        $tender->siteVisits()->whereIn('id', $toDelete)->delete();
     }
 
     protected function parseTaklimatDatetime(?string $date, ?string $time): ?string

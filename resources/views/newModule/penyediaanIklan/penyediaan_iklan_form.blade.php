@@ -950,6 +950,10 @@
 					initMejaTerkawalRows();
 				}
 
+				if (step === 3) {
+					taklimatStepVisited = true;
+				}
+
 				/* Init CKEditor once when step 2 first shown.
 				   Wrapped in setTimeout so the element is fully painted before CKEditor
 				   accesses its computed styles (avoids "setting 'dir'" error on some browsers). */
@@ -1021,9 +1025,10 @@
 				}
 				if (typeof taklimatRows !== 'undefined') {
 					$('#formPenyediaanIklan #taklimat_rows_hidden').remove();
-					// Only send taklimat on step 3 (or when rows exist) so step 1/2 draft
-					// saves do not wipe previously saved lawatan tapak / taklimat data.
-					if (taklimatRows.length > 0 || iklanCurrentStep === 3) {
+					// Send taklimat when step 3 was opened (incl. empty after Hapus) so
+					// deleted lawatan tapak are persisted. Skip only on step 1/2 before
+					// the user ever opens step 3, so early drafts do not wipe saved rows.
+					if (taklimatRows.length > 0 || iklanCurrentStep === 3 || taklimatStepVisited) {
 						$('<input>').attr({
 								type: 'hidden',
 								id: 'taklimat_rows_hidden',
@@ -1211,11 +1216,12 @@
 
 			var taklimatRowCount = 0;
 			var taklimatRows = [];
+			var taklimatStepVisited = false;
 			var savedTaklimat = @json($iklan['taklimat'] ?? []);
 
 			function appendTaklimatRow(row) {
 				taklimatRowCount++;
-				var rId = row.rid || ('tr_' + taklimatRowCount);
+				var rId = String(row.rid || ('tr_' + taklimatRowCount));
 				var tarikhMasa = (row.tarikh || '') + (row.masa ? ' | ' + row.masa : '');
 				var badge = (row.kehadiran === 'Wajib') ?
 					'<span class="badge-status badge-status-danger">Wajib</span>' :
@@ -1323,9 +1329,10 @@
 			$('#btnHapusTaklimat').on('click', function() {
 				$('#tblTaklimatBody .taklimat-main-row').each(function() {
 					if ($(this).find('.chk-taklimat-row').is(':checked')) {
-						var rId = $(this).data('rid');
+						// Use attr (not .data) so rid stays a string and matches row.rid.
+						var rId = String($(this).attr('data-rid') || '');
 						taklimatRows = taklimatRows.filter(function(r) {
-							return r.rid !== rId;
+							return String(r.rid) !== rId;
 						});
 						$('#detail_' + rId).remove();
 						$(this).remove();
