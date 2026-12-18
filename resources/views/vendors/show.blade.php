@@ -276,32 +276,33 @@
                     <div id="rejectErrorContainer"></div>
 
                     <form id="rejectForm">
-                        <!-- 1. Manual Input -->
                         <div class="mb-3">
-                            <label class="form-label fw-bold text-secondary small text-uppercase">Alasan Penolakan Manual</label>
-                            <textarea class="form-control" id="reason" name="reason" rows="3" placeholder="Sila nyatakan sebab penolakan di sini..."></textarea>
+                            <label class="form-label fw-bold text-secondary small text-uppercase">Alasan Penolakan</label>
+                            <div class="position-relative">
+                                <textarea class="form-control" id="reason" name="reason" rows="3"
+                                    autocomplete="off" placeholder="Sila nyatakan sebab penolakan..."></textarea>
+                                <div id="reasonSuggestions" class="list-group shadow-sm position-absolute w-100 d-none"
+                                    style="z-index: 1080; max-height: 220px; overflow-y: auto; top: 100%; left: 0;"></div>
+                            </div>
+                            <div class="form-text small">Alasan yang pernah anda gunakan dalam pelayar ini akan dicadangkan semasa menaip.</div>
                         </div>
 
                         @if (isset($templates) && count($templates) > 0)
-                            <!-- 2. Divider -->
                             <div class="d-flex align-items-center my-3">
                                 <hr class="flex-grow-1 text-muted">
                                 <span class="px-3 text-muted small fw-bold text-uppercase bg-white rounded">Atau Pilih Templat</span>
                                 <hr class="flex-grow-1 text-muted">
                             </div>
 
-                            <!-- 3. Template List -->
                             <div class="mb-3">
                                 <label class="form-label fw-bold text-secondary small text-uppercase">Templat Penolakan</label>
-                                
-                                <!-- Scrollable Container -->
                                 <div class="border rounded bg-white p-3 shadow-sm" style="max-height: 200px; overflow-y: auto;">
                                     @foreach ($templates as $template)
                                         <div class="form-check mb-2">
                                             <input class="form-check-input" type="checkbox" id="cb{{ $template->id }}" name="template" value="{{ $template->id }}">
-                                            <label class="form-check-label text-dark" for="cb{{ $template->id }}" 
-                                                data-bs-toggle="tooltip" 
-                                                data-bs-placement="right" 
+                                            <label class="form-check-label text-dark" for="cb{{ $template->id }}"
+                                                data-bs-toggle="tooltip"
+                                                data-bs-placement="right"
                                                 title="{{ $template->content }}">
                                                 {{ $template->title }}
                                             </label>
@@ -309,7 +310,7 @@
                                     @endforeach
                                 </div>
                                 <div class="form-text small mt-1 text-muted">
-                                    <i class="ti ti-info-circle"></i> Anda boleh memilih lebih daripada satu templat.
+                                    Anda boleh memilih lebih daripada satu templat.
                                 </div>
                             </div>
                         @endif
@@ -346,40 +347,153 @@
 	</script>
 	<script>
         document.addEventListener("DOMContentLoaded", function() {
-            
-            // --- OPEN MODAL ---
             var rejectBtn = document.getElementById('btnTriggerReject');
-            
+
             if (rejectBtn) {
                 rejectBtn.addEventListener('click', function(e) {
                     e.preventDefault();
-
-                    // Clear previous errors
                     $("#rejectErrorContainer").empty();
-                    
-                    // Reset Form Inputs
-                    $("#rejectForm")[0].reset(); 
-
-                    // Show Modal
+                    $("#rejectForm")[0].reset();
                     var myModal = new bootstrap.Modal(document.getElementById('rejectModal'));
                     myModal.show();
                 });
             }
 
-            // --- SUBMIT LOGIC ---
+            // Same as /requests/show: remember typed alasan in this browser and suggest while typing.
+            window.RejectReasonHistory = (function() {
+                var KEY = 'rejectReasonHistory:{{ auth()->id() }}';
+                var MAX = 50;
+
+                function load() {
+                    try {
+                        var items = JSON.parse(localStorage.getItem(KEY) || '[]');
+                        return Array.isArray(items) ? items : [];
+                    } catch (e) {
+                        return [];
+                    }
+                }
+
+                function store(items) {
+                    try {
+                        localStorage.setItem(KEY, JSON.stringify(items.slice(0, MAX)));
+                    } catch (e) {}
+                }
+
+                function normalise(text) {
+                    return text.trim().replace(/\s+/g, ' ').toLowerCase();
+                }
+
+                return {
+                    all: load,
+                    add: function(text) {
+                        text = (text || '').trim();
+                        if (!text) return;
+                        var key = normalise(text);
+                        var items = load().filter(function(item) {
+                            return normalise(item) !== key;
+                        });
+                        items.unshift(text);
+                        store(items);
+                    },
+                    remove: function(text) {
+                        store(load().filter(function(item) {
+                            return item !== text;
+                        }));
+                    }
+                };
+            })();
+
+            (function() {
+                var $reason = $('#reason');
+                var $list = $('#reasonSuggestions');
+                if (!$reason.length || !$list.length) return;
+
+                var activeIndex = -1;
+
+                function hide() {
+                    $list.addClass('d-none').empty();
+                    activeIndex = -1;
+                }
+
+                function render(items) {
+                    $list.empty();
+                    activeIndex = -1;
+                    if (!items.length) {
+                        hide();
+                        return;
+                    }
+                    items.forEach(function(text) {
+                        var $item = $('<div class="list-group-item list-group-item-action small d-flex align-items-start gap-2" style="cursor: pointer;"></div>')
+                            .attr('data-text', text)
+                            .on('mousedown', function(e) {
+                                e.preventDefault();
+                                choose(text);
+                            });
+                        $('<span class="flex-grow-1" style="white-space: pre-wrap;"></span>').text(text).appendTo($item);
+                        $('<button type="button" class="btn-close flex-shrink-0" style="font-size: 0.6rem; margin-top: 3px;" title="Buang dari senarai"></button>')
+                            .on('mousedown', function(e) {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                RejectReasonHistory.remove(text);
+                                show();
+                            })
+                            .appendTo($item);
+                        $item.appendTo($list);
+                    });
+                    $list.removeClass('d-none');
+                }
+
+                function choose(text) {
+                    $reason.val(text);
+                    hide();
+                    $reason.focus();
+                }
+
+                function show() {
+                    var term = $reason.val().trim().toLowerCase();
+                    var items = RejectReasonHistory.all().filter(function(item) {
+                        var lower = item.toLowerCase();
+                        return lower.indexOf(term) !== -1 && lower !== term;
+                    });
+                    render(items);
+                }
+
+                $reason.on('focus input', show);
+                $reason.on('blur', function() {
+                    setTimeout(hide, 150);
+                });
+                $reason.on('keydown', function(e) {
+                    var $items = $list.children();
+                    if ($list.hasClass('d-none') || !$items.length) return;
+
+                    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        activeIndex = e.key === 'ArrowDown' ?
+                            Math.min(activeIndex + 1, $items.length - 1) :
+                            Math.max(activeIndex - 1, 0);
+                        $items.removeClass('active').eq(activeIndex).addClass('active')[0]
+                            .scrollIntoView({ block: 'nearest' });
+                    } else if (e.key === 'Enter' && activeIndex >= 0) {
+                        e.preventDefault();
+                        choose($items.eq(activeIndex).attr('data-text'));
+                    } else if (e.key === 'Escape') {
+                        e.stopPropagation();
+                        hide();
+                    }
+                });
+
+                $('#rejectModal').on('hidden.bs.modal', hide);
+            })();
+
             $('#confirmRejectBtn').click(function() {
-                // Direct Selectors from the form
                 var reason = $("#reason").val();
                 var template = [];
-                
+
                 $("input[name='template']:checked").each(function() {
                     template.push($(this).val());
                 });
 
-                // Validation
                 if (reason != '' || template.length != 0) {
-                    
-                    // Loading State
                     var $btn = $(this);
                     var originalText = $btn.html();
                     $btn.prop('disabled', true).html('Menolak...');
@@ -389,6 +503,7 @@
                             template: template
                         })
                         .done(function() {
+                            if (window.RejectReasonHistory) RejectReasonHistory.add(reason);
                             window.location.href = '{{ route('vendors.show', $vendor->id) }}';
                         })
                         .fail(function() {

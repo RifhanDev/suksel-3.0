@@ -476,7 +476,14 @@ class Tender extends Model
 
 		$user = auth()->user();
 
-		if ($user->hasRole('Admin')) {
+		// Peranan pusat / negeri — sama dengan RestrictsTenderByRole::userBypassesTenderScoping().
+		// Tanpa ini, Admin UPEN di /agency/{id} hanya nampak tender awam (sudah diiklankan).
+		if ($user->hasRole('Admin')
+			|| $user->hasRole('Admin UPEN')
+			|| $user->hasRole('Admin PWN')
+			|| $user->hasRole('Admin Kewangan')
+			|| $user->hasRole('Front Desk')
+			|| $user->hasRole('Lembaga Perolehan Negeri Selangor')) {
 			return true;
 		}
 

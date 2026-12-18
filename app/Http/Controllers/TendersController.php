@@ -1763,8 +1763,7 @@ class TendersController extends Controller
 		if (!auth()->user()->hasRole('Vendor')) {
 			$user = auth()->user();
 
-			if (!$user->hasRole('Admin') && $user->agency) {
-				$ou_ids  = auth()->user()->agency->descendantsAndSelf()->pluck('id');
+			if (! $this->userBypassesTenderScoping($user) && $user->agency) {
 				$tenders = $tenders->where('organization_unit_id', auth()->user()->organization_unit_id);
 			}
 		}

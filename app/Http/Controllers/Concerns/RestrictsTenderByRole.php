@@ -15,9 +15,14 @@ trait RestrictsTenderByRole
             return false;
         }
 
-        // Admin is the application's system-wide administrator. Other roles may
-        // have elevated workflow permissions, but do not inherit cross-PTJ access.
-        return $user->hasRole('Admin');
+        // Central / state-wide roles see tenders across all agencies (senarai tender
+        // and other agency-scoped lists). Keep in sync with userIsAgencyLogin().
+        return $user->hasRole('Admin')
+            || $user->hasRole('Admin UPEN')
+            || $user->hasRole('Admin PWN')
+            || $user->hasRole('Admin Kewangan')
+            || $user->hasRole('Front Desk')
+            || $user->hasRole('Lembaga Perolehan Negeri Selangor');
     }
 
     protected function userIsAgencyCommittee($user = null): bool
@@ -69,7 +74,7 @@ trait RestrictsTenderByRole
     {
         $user = auth()->user();
         $items = collect($tenders)->filter(function ($tender) use ($user) {
-            if (!$user || $user->hasRole('Admin')) {
+            if (!$user || $this->userBypassesTenderScoping($user)) {
                 return true;
             }
 
@@ -180,7 +185,7 @@ trait RestrictsTenderByRole
     {
         $user = auth()->user();
 
-        if (!$user || $user->hasRole('Admin')) {
+        if (!$user || $this->userBypassesTenderScoping($user)) {
             return $query;
         }
 
@@ -197,7 +202,7 @@ trait RestrictsTenderByRole
     {
         $user = auth()->user();
 
-        if (!$user || $user->hasRole('Admin')) {
+        if (!$user || $this->userBypassesTenderScoping($user)) {
             return;
         }
 
