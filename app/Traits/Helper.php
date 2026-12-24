@@ -357,10 +357,12 @@ trait Helper
         for ($i = 1; $i <= $pagecount; $i++) {
             $tpl = $pdf->importPage($i);
             $size = $pdf->getTemplateSize($tpl);
-            $orientation = ($size['width'] > $size['height']) ? 'L' : 'P';
+            // Keep the imported page's own orientation/size. FPDI already bakes
+            // /Rotate into the template, so the output page must not be rotated again.
+            $orientation = $size['orientation'] ?? (($size['width'] > $size['height']) ? 'L' : 'P');
             $pdf->AddPage($orientation, [$size['width'], $size['height']]);
             $pdf->useTemplate($tpl, 0, 0, $size['width'], $size['height'], false);
-            $this->paintMejaStampOnFpdiPage($pdf, $size['width'], $size['height'], $idLabel);
+            $this->paintMejaStampOnFpdiPage($pdf, (float) $size['width'], (float) $size['height'], $idLabel);
         }
 
         $pdf->Output('F', $destPdf);
@@ -402,7 +404,7 @@ trait Helper
 
         // EndPage stack is: pageCount reasonCode
         // Pop count, stamp when reason < 2 (showpage / copypage).
-        // Top-right label only — no ID box, no center stamp.
+        // Place the label from the actual page box so landscape pages stay upright.
         $ps = <<<PS
 <<
 /EndPage {
@@ -411,7 +413,12 @@ trait Helper
     gsave
       /Helvetica-Bold findfont 18 scalefont setfont
       0.65 0.27 0.11 setrgbcolor
-      300 810 moveto
+      clippath pathbbox
+      /ury exch def /urx exch def /lly exch def /llx exch def
+      ({$label}) stringwidth pop
+      urx exch sub 24 sub
+      ury 28 sub
+      moveto
       ({$label}) show
     grestore
     true
@@ -435,7 +442,7 @@ PS;
         $code = 0;
         exec(
             escapeshellarg($gs)
-            . ' -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=pdfwrite -dCompatibilityLevel=1.4 '
+            . $this->ghostscriptPdfwriteFlags()
             . '-sOutputFile=' . escapeshellarg($destPdf) . ' '
             . escapeshellarg($psFile) . ' '
             . escapeshellarg($sourcePdf) . ' 2>&1',
@@ -496,8 +503,8 @@ PS;
         $err = [];
         $code = 0;
         exec(
-            escapeshellarg($gs) . ' -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=pdfwrite -dCompatibilityLevel=1.4 '
-            . '-dNOOUTERSAVE -dAutoRotatePages=/None '
+            escapeshellarg($gs) . $this->ghostscriptPdfwriteFlags()
+            . '-dNOOUTERSAVE '
             . '-sOutputFile=' . escapeshellarg($destPdf) . ' '
             . escapeshellarg($sourcePdf) . ' 2>&1',
             $err,
@@ -529,7 +536,7 @@ PS;
         $err = [];
         $code = 0;
         exec(
-            escapeshellarg($gs) . ' -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=pdfwrite -dCompatibilityLevel=1.4 '
+            escapeshellarg($gs) . $this->ghostscriptPdfwriteFlags()
             . '-sOutputFile=' . escapeshellarg($destPdf)
             . $parts . ' 2>&1',
             $err,
@@ -544,9 +551,18 @@ PS;
         }
     }
 
+    /**
+     * Shared pdfwrite flags. AutoRotatePages=/None is required: Ghostscript's
+     * default PageByPage rotate can turn landscape meja pages upside down.
+     */
+    protected function ghostscriptPdfwriteFlags(): string
+    {
+        return ' -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=pdfwrite -dCompatibilityLevel=1.4 -dAutoRotatePages=/None ';
+    }
+
     protected function ghostscriptBinary(): string
     {
-        foreach (['/usr/bin/gs', '/bin/gs', '/usr/local/bin/gs'] as $bin) {
+        foreach (['/usr/bin/gs', '/bin/gs', '/usr/local/bin/gs', '/opt/homebrew/bin/gs'] as $bin) {
             if (is_executable($bin)) {
                 return $bin;
             }
@@ -558,7 +574,7 @@ PS;
 
     protected function ghostscriptAvailable(): bool
     {
-        foreach (['/usr/bin/gs', '/bin/gs', '/usr/local/bin/gs'] as $bin) {
+        foreach (['/usr/bin/gs', '/bin/gs', '/usr/local/bin/gs', '/opt/homebrew/bin/gs'] as $bin) {
             if (is_executable($bin)) {
                 return true;
             }
