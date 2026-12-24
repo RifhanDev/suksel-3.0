@@ -113,33 +113,10 @@ trait RestrictsTenderByRole
         })->values();
     }
 
-    protected function applyLembagaDecisionScope($query)
-    {
-        $user = auth()->user();
-
-        if (!$user || $this->userBypassesTenderScoping($user)) {
-            return $query;
-        }
-
-        return $query->forLembagaDecision($user);
-    }
-
     protected function assertLembagaDecisionAccess(?Tender $tender): void
     {
-        $user = auth()->user();
-
-        if (!$user || $this->userBypassesTenderScoping($user)) {
-            return;
-        }
-
-        if (!$user->hasRole('Agency Lembaga Perolehan')
-            && !$user->hasRole('Lembaga Perolehan Negeri Selangor')
-            && !$user->hasRole('Jawatankuasa Sebut Harga Agensi')) {
-            return;
-        }
-
-        if (!$tender || !$tender->isVisibleToLembaga($user)) {
-            abort(403, 'Tender ini di luar bidang kuasa lembaga anda.');
+        if (!$tender || !$tender->isVisibleToLembaga(auth()->user())) {
+            abort(403, 'Perolehan ini di luar bidang kuasa anda.');
         }
     }
 

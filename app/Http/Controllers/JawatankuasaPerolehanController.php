@@ -49,11 +49,9 @@ class JawatankuasaPerolehanController extends Controller
      */
     public function index()
     {
-        $tenders = $this->applyLembagaDecisionScope(
-            $this->applyOwnAgencyScope(
-                Tender::query()->where('status_process_id', TenderProcessStatus::jawatankuasaPerolehanListStatus())
-            )
-        )
+        $tenders = Tender::query()
+            ->where('status_process_id', TenderProcessStatus::jawatankuasaPerolehanListStatus())
+            ->forLembagaDecision(auth()->user())
             ->orderByDesc('id')
             ->get([
                 'id',
@@ -425,7 +423,7 @@ class JawatankuasaPerolehanController extends Controller
     /** Proxy printable teknikal report for JP Paparan Kertas Taklimat (MeetingDecision role). */
     public function muatTurunLaporanTeknikal(Tender $tender)
     {
-        $this->assertOwnAgency($tender);
+        $this->assertLembagaDecisionAccess($tender);
 
         return app(PenilaianTeknikalController::class)->cetakLaporan($tender);
     }
@@ -433,7 +431,7 @@ class JawatankuasaPerolehanController extends Controller
     /** Proxy printable kewangan report for JP Paparan Kertas Taklimat (MeetingDecision role). */
     public function muatTurunLaporanKewangan(Tender $tender)
     {
-        $this->assertOwnAgency($tender);
+        $this->assertLembagaDecisionAccess($tender);
 
         // Same report choice as Perakuan Jabatan: Bekalan, Sebut Harga Kerja or Kerja.
         return app(PerakuanJabatanController::class)->muatTurunLaporanKewangan($tender);
@@ -442,7 +440,7 @@ class JawatankuasaPerolehanController extends Controller
     /** Proxy Teknikal Kerja lampiran for JP Paparan Kertas Taklimat (MeetingDecision role). */
     public function muatTurunLampiranTeknikalKerja(TenderTeknikalKerjaLampiran $lampiran)
     {
-        $this->assertOwnAgency($lampiran->tender);
+        $this->assertLembagaDecisionAccess($lampiran->tender);
 
         return app(PenilaianTeknikalController::class)->downloadLampiranKerja($lampiran);
     }
@@ -1412,7 +1410,6 @@ class JawatankuasaPerolehanController extends Controller
         }
 
         if ($tender) {
-            $this->assertOwnAgency($tender);
             $this->assertLembagaDecisionAccess($tender);
         }
 

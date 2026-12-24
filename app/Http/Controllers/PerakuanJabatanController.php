@@ -891,6 +891,11 @@ class PerakuanJabatanController extends Controller
         $syorOptions = PerakuanJabatanPengesyoranPembekalItem::SYOR_OPTIONS;
 
         $rules = [
+            'pihak_berkuasa_melulus' => [
+                $submit ? 'required' : 'nullable',
+                'string',
+                Rule::in(array_keys(PerakuanJabatanPengesyoranPembekal::AUTHORITY_ROLES)),
+            ],
             'catatan' => ['nullable', 'string', 'max:65535'],
             // First-pass "layak bidaan" checkbox is optional; mandatory pengesahan is post-bidaan.
             'sahkan_petender_layak' => ['nullable', 'boolean'],
@@ -900,7 +905,10 @@ class PerakuanJabatanController extends Controller
             'rows.*.catatan_urusetia' => ['nullable', 'string', 'max:65535'],
         ];
 
-        $validated = $request->validate($rules);
+        $validated = $request->validate($rules, [
+            'pihak_berkuasa_melulus.required' => 'Sila pilih Pihak Berkuasa Melulus sebelum menghantar.',
+            'pihak_berkuasa_melulus.in' => 'Pihak Berkuasa Melulus tidak sah untuk perolehan ini.',
+        ]);
         $rows = collect($validated['rows'] ?? []);
 
         $allowedVendorIds = $this->loadPengesyoranEligibleParticipants($tender)
@@ -957,7 +965,7 @@ class PerakuanJabatanController extends Controller
         }
 
         DB::transaction(function () use ($tender, $validated, $rows, $submit, $allowedVendorIds) {
-            $record = PerakuanJabatanPengesyoranPembekal::firstOrCreate(
+            $record = PerakuanJabatanPengesyoranPembekal::query()->lockForUpdate()->firstOrCreate(
                 ['tender_id' => $tender->id],
                 [
                     'catatan' => null,
@@ -966,6 +974,13 @@ class PerakuanJabatanController extends Controller
                 ]
             );
 
+            if ($record->submitted_at) {
+                throw ValidationException::withMessages([
+                    'pihak_berkuasa_melulus' => 'Pengesyoran Pembekal telah dihantar dan tidak boleh diubah.',
+                ]);
+            }
+
+            $record->pihak_berkuasa_melulus = $validated['pihak_berkuasa_melulus'] ?? null;
             $record->catatan = $validated['catatan'] ?? null;
             $record->sahkan_petender_layak = (bool) ($validated['sahkan_petender_layak'] ?? false);
 

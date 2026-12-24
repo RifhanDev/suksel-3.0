@@ -2,6 +2,7 @@
 
 namespace App;
 
+use App\Models\PerakuanJabatanPengesyoranPembekal;
 use App\Models\PetenderPerformance;
 use App\Models\VendorCode;
 use App\Support\TenderProcessStatus;
@@ -793,8 +794,6 @@ class Tender extends Model
 		return $purchase;
 	}
 
-	public const LEMBAGA_ANGGARAN_THRESHOLD = 5000000.0;
-
 	public function scopeAppointedTo($query, $user, string|array $jenis)
 	{
 		$jenis = (array) $jenis;
@@ -828,81 +827,39 @@ class Tender extends Model
 
 	public function scopeForLembagaDecision($query, $user)
 	{
-		$threshold = self::LEMBAGA_ANGGARAN_THRESHOLD;
-		$isAgency = $user && $user->hasRole('Agency Lembaga Perolehan');
-		$isNegeri = $user && $user->hasRole('Lembaga Perolehan Negeri Selangor');
-
-		if ($isAgency && $isNegeri) {
-			return $query;
+		$unitId = (int) ($user->organization_unit_id ?? 0);
+		$authorities = [];
+		foreach (PerakuanJabatanPengesyoranPembekal::AUTHORITY_ROLES as $authority => $role) {
+			if ($user?->hasRole($role)
+				&& ($authority === PerakuanJabatanPengesyoranPembekal::LEMBAGA_NEGERI || $unitId > 0)) {
+				$authorities[] = $authority;
+			}
 		}
 
-		if ($isAgency) {
-			return $query->where(function ($q) use ($threshold) {
-				$q->where(function ($q2) {
-					$q2->whereHas('kaedahPerolehan', fn ($k) => $k->where('name', 'Sebut Harga'))
-						->orWhere(function ($q3) {
-							$q3->whereNull('kaedah_perolehan_id')->where('type', 'quotation');
-						});
-				})->orWhere(function ($q2) use ($threshold) {
-					$q2->where(function ($q3) {
-						$q3->whereHas('kaedahPerolehan', fn ($k) => $k->where('name', 'Tender'))
-							->orWhere(function ($q4) {
-								$q4->whereNull('kaedah_perolehan_id')->where('type', 'tender');
-							});
-					})->where('anggaran_jabatan', '<', $threshold);
+		if (!$authorities) {
+			return $query->whereRaw('1 = 0');
+		}
+
+		// A state role must never widen the user's agency assignments.
+		return $query->where(function ($scope) use ($authorities, $unitId) {
+			foreach ($authorities as $authority) {
+				$scope->orWhere(function ($branch) use ($authority, $unitId) {
+					$branch->whereIn('tenders.id', PerakuanJabatanPengesyoranPembekal::query()
+						->select('tender_id')
+						->whereNotNull('submitted_at')
+						->where('pihak_berkuasa_melulus', $authority));
+
+					if ($authority !== PerakuanJabatanPengesyoranPembekal::LEMBAGA_NEGERI) {
+						$branch->where('tenders.organization_unit_id', $unitId);
+					}
 				});
-			});
-		}
-
-		if ($isNegeri) {
-			return $query->where(function ($q) {
-				$q->whereHas('kaedahPerolehan', fn ($k) => $k->where('name', 'Tender'))
-					->orWhere(function ($q2) {
-						$q2->whereNull('kaedah_perolehan_id')->where('type', 'tender');
-					});
-			})->where('anggaran_jabatan', '>=', $threshold);
-		}
-
-		if ($user && $user->hasRole('Jawatankuasa Sebut Harga Agensi')) {
-			return $query->where(function ($q) {
-				$q->whereHas('kaedahPerolehan', fn ($k) => $k->where('name', 'Sebut Harga'))
-					->orWhere(function ($q2) {
-						$q2->whereNull('kaedah_perolehan_id')->where('type', 'quotation');
-					});
-			});
-		}
-
-		return $query;
+			}
+		});
 	}
 
 	public function isVisibleToLembaga($user): bool
 	{
-		if (!$user) {
-			return false;
-		}
-
-		$threshold = self::LEMBAGA_ANGGARAN_THRESHOLD;
-		$isSebutHarga = $this->isSebutHargaKaedah();
-		$isTender = $this->isTenderKaedah();
-		$anggaran = (float) ($this->anggaran_jabatan ?? 0);
-
-		if ($user->hasRole('Agency Lembaga Perolehan') && $user->hasRole('Lembaga Perolehan Negeri Selangor')) {
-			return true;
-		}
-
-		if ($user->hasRole('Agency Lembaga Perolehan')) {
-			return $isSebutHarga || ($isTender && $anggaran < $threshold);
-		}
-
-		if ($user->hasRole('Lembaga Perolehan Negeri Selangor')) {
-			return $isTender && $anggaran >= $threshold;
-		}
-
-		if ($user->hasRole('Jawatankuasa Sebut Harga Agensi')) {
-			return $isSebutHarga;
-		}
-
-		return true;
+		return static::query()->whereKey($this->getKey())->forLembagaDecision($user)->exists();
 	}
 
 	public function news()

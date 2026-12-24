@@ -4,6 +4,8 @@
 	$ppSubmitted = !empty($pengesyoranPembekal->submitted_at);
 	$tabsReadOnly = $tabsReadOnly ?? false;
 	$ppLocked = $tabsReadOnly || $ppSubmitted;
+	$ppAuthority = old('pihak_berkuasa_melulus', $pengesyoranPembekal->pihak_berkuasa_melulus);
+	$ppAuthorities = \App\Models\PerakuanJabatanPengesyoranPembekal::authorityOptions();
 	$ppSyorOptions = \App\Models\PerakuanJabatanPengesyoranPembekalItem::SYOR_OPTIONS;
 	$showHargaBidaan = (bool) ($tender->is_ebidding ?? false);
 	$showBidPriceDiff = $showHargaBidaan && (int) ($tender->ebidding_process_stage_id ?? 0) >= 3;
@@ -257,11 +259,11 @@
 				<label for="ppPihakBerkuasaMelulus" class="form-label fw-semibold">
 					Pihak Berkuasa Melulus <span class="text-danger">*</span>
 				</label>
-				<select class="form-select" id="ppPihakBerkuasaMelulus" required {{ $ppLocked ? 'disabled' : '' }}>
-					<option value="" selected disabled>Sila Pilih</option>
-					<option value="jawatankuasa_sebut_harga_agency">Jawatankuasa Sebut Harga Agensi</option>
-					<option value="lembaga_perolehan_agency">Lembaga Perolehan Agensi</option>
-					<option value="lembaga_perolehan_negeri_selangor">Lembaga Perolehan Negeri Selangor</option>
+				<select class="form-select" id="ppPihakBerkuasaMelulus" name="pihak_berkuasa_melulus" required @disabled($ppLocked)>
+					<option value="" disabled @selected(empty($ppAuthority))>Sila Pilih</option>
+					@foreach ($ppAuthorities as $value => $label)
+						<option value="{{ $value }}" @selected($ppAuthority === $value)>{{ $label }}</option>
+					@endforeach
 				</select>
 			</div>
 			<div class="col-md-6">
@@ -295,6 +297,7 @@
 			const hantarUrl = @json($ppHantarUrl);
 			const token = document.querySelector('meta[name="_token"]')?.getAttribute('content');
 			const catatanEl = document.getElementById('ppCatatan');
+			const authorityEl = document.getElementById('ppPihakBerkuasaMelulus');
 			const alertEl = document.getElementById('ppAlert');
 			const SYOR_DISYORKAN = 'Disyorkan';
 
@@ -332,6 +335,7 @@
 			function buildFormData() {
 				const fd = new FormData();
 				fd.append('_token', token);
+				fd.append(authorityEl.name, authorityEl.value);
 				fd.append('catatan', catatanEl ? catatanEl.value : '');
 
 				document.querySelectorAll('#ppPembekalTable tbody tr[data-vendor-id]').forEach((tr, idx) => {
@@ -387,6 +391,12 @@
 				post(simpanUrl);
 			});
 			document.getElementById('ppHantar')?.addEventListener('click', function() {
+				if (!authorityEl.value) {
+					showAlert('Sila pilih Pihak Berkuasa Melulus sebelum menghantar.', false);
+					authorityEl.focus();
+					return;
+				}
+
 				const missingResponses = getSyorSelects().filter(sel => (sel.value || '').trim() === '');
 				if (missingResponses.length > 0) {
 					showAlert(

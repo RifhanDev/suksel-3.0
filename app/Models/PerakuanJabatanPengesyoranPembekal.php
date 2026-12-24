@@ -9,10 +9,29 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class PerakuanJabatanPengesyoranPembekal extends Model
 {
+    public const JK_SEBUT_HARGA = 'jawatankuasa_sebut_harga_agency';
+    public const LEMBAGA_AGENSI = 'lembaga_perolehan_agency';
+    public const LEMBAGA_NEGERI = 'lembaga_perolehan_negeri_selangor';
+
+    public const AUTHORITY_ROLES = [
+        self::JK_SEBUT_HARGA => 'Jawatankuasa Sebut Harga Agensi',
+        self::LEMBAGA_AGENSI => 'Agency Lembaga Perolehan',
+        self::LEMBAGA_NEGERI => 'Lembaga Perolehan Negeri Selangor',
+    ];
+
+    public static function authorityOptions(): array
+    {
+        $options = self::AUTHORITY_ROLES;
+        $options[self::LEMBAGA_AGENSI] = 'Lembaga Perolehan Agensi';
+
+        return $options;
+    }
+
     protected $table = 'perakuan_jabatan_pengesyoran_pembekals';
 
     protected $fillable = [
         'tender_id',
+        'pihak_berkuasa_melulus',
         'catatan',
         'sahkan_petender_layak',
         'pengesahan_bidaan',
