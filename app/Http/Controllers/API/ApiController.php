@@ -403,9 +403,10 @@ class ApiController extends Controller
             $this->recordApiRequestForCredential($request, 'detail vendor', [
                 'registration' => $registration,
             ]);
+            // Same as /vendor: vendors.organization_unit_id is the registration OU,
+            // not the calling agency. Filter by registration only.
             $vendor = Vendor::query()
                 ->where('registration', $registration)
-                ->where('organization_unit_id', $credential->organizationUnitId)
                 ->with(['user', 'uploads', 'vendorCodes'])
                 ->first();
 
