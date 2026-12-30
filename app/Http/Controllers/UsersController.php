@@ -884,7 +884,7 @@ class UsersController extends Controller
 				$user->arr = 1;
 				$user->confirmed = 1; // aktif semula selepas semakan ARR; jika melebihi 6 bulan tanpa semakan, akaun akan disekat
 				$user->save();
-				return redirect()->to('/')->with('success', 'Akaun telah disemak dan anda boleh log masuk semula pada sistem.');
+				return redirect()->to('/')->with('notice', 'Akaun telah disemak dan anda boleh log masuk semula pada sistem.');
 			} else {
 				return redirect()->to('/')->with('error', 'Akaun tidak padan untuk dikemaskini.');
 			}

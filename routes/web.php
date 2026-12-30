@@ -180,6 +180,7 @@ Route::resource('agencies', OrganizationUnitsController::class);
 Route::get('helps/search', [HelpsController::class, 'search']);
 Route::resource('helps', HelpsController::class);
 Route::resource('manuals', ManualsController::class);
+Route::redirect('profile/panduan', '/manuals/pendaftaran');
 
 // Company search
 Route::get('company_search', [HomeController::class, 'companySearch']);

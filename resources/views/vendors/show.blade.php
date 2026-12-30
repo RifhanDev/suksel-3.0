@@ -241,7 +241,7 @@
                             Tolak
                         </button>
 
-                        <a href="{{ action('VendorsController@approve', [$vendor->id]) }}" class="btn btn-success d-flex align-items-center gap-2 fw-medium px-3 link-confirm">
+                        <a href="{{ action('VendorsController@approve', [$vendor->id]) }}" id="btnApproveVendor" class="btn btn-success d-flex align-items-center gap-2 fw-medium px-3 link-confirm">
                             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
                             Lulus
                         </a>
@@ -356,6 +356,23 @@
                     $("#rejectForm")[0].reset();
                     var myModal = new bootstrap.Modal(document.getElementById('rejectModal'));
                     myModal.show();
+                });
+            }
+
+            // Lulus approves and emails the company, so confirm first
+            var approveBtn = document.getElementById('btnApproveVendor');
+
+            if (approveBtn) {
+                approveBtn.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    showConfirmModal({
+                        title: 'Pengesahan Kelulusan',
+                        message: 'Adakah anda pasti untuk meluluskan pendaftaran syarikat ini?',
+                        icon: 'success',
+                        confirmText: 'Ya, Luluskan'
+                    }).then(function(ok) {
+                        if (ok) window.location.href = approveBtn.href;
+                    });
                 });
             }
 

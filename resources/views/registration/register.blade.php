@@ -392,6 +392,7 @@
         </div>
     </div>
 
+    {{-- Semak Status Pendaftaran disabled for security; remove this comment wrapper to re-enable
     <!-- Sudah Berdaftar -->
     <div class="col-md-9 col-lg-4 col-xxl-3">
         <div class="registered-card">
@@ -420,5 +421,6 @@
             </a>
         </div>
     </div>
+    --}}
 </div>
 @endsection

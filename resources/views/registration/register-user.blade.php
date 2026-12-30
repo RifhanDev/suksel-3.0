@@ -2,11 +2,13 @@
 @section('content')
 	<h2>Pendaftaran Pengguna</h2>
 
+	{{-- Semak Status Pendaftaran disabled for security; remove this comment wrapper to re-enable
 	<div class="alert alert-info">
 		Pernah mendaftar dengan Sistem Tender Online Selangor?&nbsp;&nbsp;&nbsp;<a
 			href="{{ action('HomeController@companySearch') }}" class="btn btn-xs btn-primary">Semak Pendaftaran
 			Syarikat</a>
 	</div>
+	--}}
 
 	<div class="portlet box">
 		<div class="portlet-body ">

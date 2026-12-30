@@ -704,7 +704,7 @@ class Tender extends Model
 			->where('end', '>=', date('Y-m-d'))
 			->where('status', 'active')
 			->where(function ($q) use ($that) {
-				$q->orWhere('organization_unit_id', $that->organization_unit_id)->orWhere('organization_unit_id', 'IS NULL');
+				$q->orWhere('organization_unit_id', $that->organization_unit_id)->orWhereNull('organization_unit_id');
 			})
 			->count();
 
